@@ -1,0 +1,132 @@
+% Preamble shared by main.tex and the per-section test builds (build_one.sh).
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage{lmodern}
+\usepackage{textcomp}
+\usepackage{amsmath,amssymb}
+\usepackage{amsthm}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{multirow}
+\usepackage{array}
+\usepackage{xcolor}
+\usepackage{listings}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta,positioning,calc,fit,backgrounds}
+\usepackage[caption=false,font=footnotesize]{subfig}
+\usepackage{url}
+\usepackage[hidelinks]{hyperref}
+\usepackage{microtype}
+
+% ---------------------------------------------------------------- names
+\newcommand{\tamarin}{\textsc{Tamarin}}
+\newcommand{\proverif}{\textsc{ProVerif}}
+\newcommand{\sapic}{\textsc{Sapic+}}
+\newcommand{\maude}{\textsc{Maude}}
+% Inline code: lemma, rule, fact and file names.  Breaks at underscores.
+% Use \code{...} in running text.  In captions, section titles and table cells
+% that move (e.g. \caption), use \texttt{Name\_With\_Underscores} instead.
+\DeclareUrlCommand\code{\def\UrlFont{\ttfamily\upshape}}
+
+% ---------------------------------------------------------------- theorems
+\theoremstyle{plain}
+\newtheorem{lemma}{Lemma}
+\newtheorem{theorem}{Theorem}
+\newtheorem{example}{Example}
+\newtheorem{remark}{Remark}
+
+% ---------------------------------------------------------------- listings
+\definecolor{kwred}{RGB}{170,20,20}
+\definecolor{cmtgray}{RGB}{110,110,110}
+\lstdefinelanguage{spthy}{
+  morekeywords={rule,lemma,restriction,let,in,exists-trace,all-traces,builtins,
+                theory,begin,end,functions,equations},
+  sensitive=true,
+  morecomment=[l]{//},
+  morecomment=[s]{/*}{*/},
+  morestring=[b]",
+}
+\lstset{
+  language=spthy,
+  basicstyle=\ttfamily\scriptsize,
+  keywordstyle=\bfseries\color{kwred},
+  commentstyle=\itshape\color{cmtgray},
+  stringstyle=\ttfamily,
+  numbers=left, numberstyle=\tiny\color{cmtgray}, numbersep=4pt,
+  xleftmargin=10pt, columns=fullflexible, keepspaces=true,
+  breaklines=true, breakatwhitespace=true, postbreak=\mbox{\tiny$\hookrightarrow$\ },
+  showstringspaces=false, upquote=true, aboveskip=4pt, belowskip=4pt,
+  literate={∃}{{$\exists$}}1 {∀}{{$\forall$}}1 {∧}{{$\wedge$}}1 {∨}{{$\vee$}}1
+           {¬}{{$\neg$}}1 {⇒}{{$\Rightarrow$}}1 {∥}{{$\parallel$}}1 {⊥}{{$\bot$}}1
+           {→}{{$\rightarrow$}}1,
+}
+\lstnewenvironment{spthy}[1][]{\lstset{#1}}{}
+
+% ---------------------------------------------------------------- tables
+\newcolumntype{L}[1]{>{\raggedright\arraybackslash}p{#1}}
+
+% ======================================================================
+% Markup for the annotated (marked-up) version of the draft.
+%   \keep{..}  text from the current draft PDF that stays (black)
+%   \new{..}   new text for the folder-2 (completion-aware) model (blue)
+%   \del{..}   draft text to remove (red, struck out word by word)
+%   \why{..}   short reason (gray italics)
+%   newblock / delblock: whole paragraphs, listings, tables (left bar)
+% ulem and soul are not installed here, so \del is a small word-by-word
+% strikeout: it splits its argument at top-level spaces, boxes each word,
+% draws a rule through the box and uses a struck, breakable space between.
+% Put math containing spaces inside braces.
+% ======================================================================
+\usepackage{mdframed}
+\usetikzlibrary{shapes.geometric}
+\definecolor{newblue}{RGB}{0,70,210}
+\definecolor{delred}{RGB}{205,0,0}
+\definecolor{whygray}{RGB}{110,110,110}
+
+\DeclareRobustCommand{\keep}[1]{#1}
+\DeclareRobustCommand{\new}[1]{{\color{newblue}\relax#1}}% \relax: \color ignores following spaces
+\DeclareRobustCommand{\why}[1]{{\color{whygray}\footnotesize\itshape\ [#1]}}
+
+\makeatletter
+\def\del@word#1{\setbox\z@\hbox{#1}%
+  \rlap{\vrule height .62ex depth -.50ex width \wd\z@}\box\z@}
+\def\del@space{\leaders\hrule height .62ex depth -.50ex
+  \hskip .33em plus .17em minus .1em\relax}
+\long\def\del@loop#1 #2\del@stop{%
+  \del@word{#1}%
+  \if\relax\detokenize{#2}\relax
+    \expandafter\@gobble
+  \else
+    \expandafter\@firstofone
+  \fi
+  {\del@space\del@loop#2\del@stop}}
+\DeclareRobustCommand{\del}[1]{\leavevmode{\color{delred}\del@loop#1 \del@stop}}
+\makeatother
+
+% co-author margin notes / TODO boxes of the draft: always removed
+\newcommand{\cnote}[2]{\del{#1: #2}\why{co-author note}}
+
+\mdfdefinestyle{newstyle}{topline=false,bottomline=false,rightline=false,
+  leftline=true,linewidth=2pt,linecolor=newblue,innerleftmargin=5pt,
+  innerrightmargin=0pt,innertopmargin=1pt,innerbottommargin=2pt,
+  leftmargin=0pt,rightmargin=0pt,skipabove=4pt,skipbelow=4pt}
+\mdfdefinestyle{delstyle}{topline=false,bottomline=false,rightline=false,
+  leftline=true,linewidth=2pt,linecolor=delred,innerleftmargin=5pt,
+  innerrightmargin=0pt,innertopmargin=1pt,innerbottommargin=2pt,
+  leftmargin=0pt,rightmargin=0pt,skipabove=4pt,skipbelow=4pt}
+% \newblock (bibliography) is redefined locally inside thebibliography by
+% IEEEtran, so the name can be reused for the environment.
+\let\newblock\relax\let\endnewblock\relax
+\newenvironment{newblock}[1][]%
+  {\begin{mdframed}[style=newstyle]\color{newblue}%
+   \noindent{\sffamily\scriptsize\bfseries NEW}\ifx\relax#1\relax\else\why{#1}\fi\par}%
+  {\end{mdframed}}
+\newenvironment{delblock}[1][]%
+  {\begin{mdframed}[style=delstyle]\color{delred}%
+   \noindent{\sffamily\scriptsize\bfseries REMOVE}\ifx\relax#1\relax\else\why{#1}\fi\par}%
+  {\end{mdframed}}
+
+% boxed output numbers of Fig. 2
+\newcommand{\txout}[1]{\fbox{\scriptsize #1}}
+% inline code containing % or # (escape them as \% and \_)
+\newcommand{\tc}[1]{\texttt{#1}}
