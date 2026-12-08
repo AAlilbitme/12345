@@ -154,38 +154,38 @@ rule Update_Accept_B:   // add
       !PeerCommit($B, ptr, ~n_new, newCommitA),
       Out(<'update_ack', $A, $B, ptr, ~n_new, newCommitB, sigBnew>) ]
 
-rule Update_Confirm_A:   // add
+rule Update_Confirm_A:   // add (typing: the new state number is fresh)
     [ ProposedA($A, $B, ptr, n_old, sAold, oldCommitA,
-                n_new, sAnew, newCommitA, sigAnew, fA_new, fB_new),
+                ~n_new, sAnew, newCommitA, sigAnew, fA_new, fB_new),
       !Pk($B, pkB),
-      In(<'update_ack', $A, $B, ptr, n_new, <'commit', ptr, $B, $A, n_new, hB>, sigB>) ]
-    --[ Eq(verify(sigB, <'commit', ptr, $B, $A, n_new, hB>, pkB), true),
-        NewStateBuilt($A, $B, ptr, n_new, fA_new, fB_new) ]->
+      In(<'update_ack', $A, $B, ptr, ~n_new, <'commit', ptr, $B, $A, ~n_new, hB>, sigB>) ]
+    --[ Eq(verify(sigB, <'commit', ptr, $B, $A, ~n_new, hB>, pkB), true),
+        NewStateBuilt($A, $B, ptr, ~n_new, fA_new, fB_new) ]->
     [ PendingA($A, $B, ptr, n_old, sAold, oldCommitA,
-               n_new, sAnew, newCommitA, sigAnew, fA_new, fB_new) ]
+               ~n_new, sAnew, newCommitA, sigAnew, fA_new, fB_new) ]
 
 // add: revocation secrets are always fresh values; typing them here keeps the
 // add: revealed secret from looking like an arbitrary message to the attacker.
-rule Revoke_A:   // add (first half of Revoke_Old_Secret)
+rule Revoke_A:   // add (typing: the new state number is fresh) (first half of Revoke_Old_Secret)
     [ PendingA($A, $B, ptr, n_old, ~sAold, oldCommitA,
-               n_new, sAnew, newCommitA, sigAnew, fA_new, fB_new) ]
+               ~n_new, sAnew, newCommitA, sigAnew, fA_new, fB_new) ]
     --[ Revoke($A, n_old, ~sAold) ]->
-    [ StateA($A, $B, ptr, n_new, sAnew, newCommitA, fA_new, fB_new),
+    [ StateA($A, $B, ptr, ~n_new, sAnew, newCommitA, fA_new, fB_new),
       !RevokedSecret($A, n_old, ~sAold, oldCommitA),
       RevokedCommitmentUnspent(ptr, $A, $B, n_old, oldCommitA),
       Out(<'revoke', $A, $B, ptr, n_old, ~sAold>) ]
 
-rule Revoke_B:   // add (second half of Revoke_Old_Secret)
+rule Revoke_B:   // add (typing: the new state number is fresh) (second half of Revoke_Old_Secret)
     [ PendingB($A, $B, ptr, n_old, ~sBold, oldCommitB,
-               n_new, sBnew, newCommitB, sigBnew, fA_new, fB_new),
+               ~n_new, sBnew, newCommitB, sigBnew, fA_new, fB_new),
       !PeerCommit($B, ptr, n_old, <'commit', ptr, $A, $B, n_old, h(~sA)>),
       In(<'revoke', $A, $B, ptr, n_old, ~sA>) ]
-    --[ StateUpdate($A, $B, ptr, n_new),
+    --[ StateUpdate($A, $B, ptr, ~n_new),
         Revoke($B, n_old, ~sBold) ]->
-    [ StateB($A, $B, ptr, n_new, sBnew, newCommitB, fA_new, fB_new),
+    [ StateB($A, $B, ptr, ~n_new, sBnew, newCommitB, fA_new, fB_new),
       !RevokedSecret($B, n_old, ~sBold, oldCommitB),
       RevokedCommitmentUnspent(ptr, $B, $A, n_old, oldCommitB),
-      !UpdateDone(ptr, n_new),
+      !UpdateDone(ptr, ~n_new),
       Out(<'revoke', $B, $A, ptr, n_old, ~sBold>) ]
 
 // add: while A waits for B's ack, A's old state is still its current one.
