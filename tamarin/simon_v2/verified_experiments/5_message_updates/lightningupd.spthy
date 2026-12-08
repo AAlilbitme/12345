@@ -210,8 +210,9 @@ lemma Forward_Fulfil_Witness [heuristic={msg_pinned}]:   // add
 // add: committed on the second channel (R -> F); F has not claimed yet.
 lemma Settle_Back_Witness [heuristic={msg_pinned}]:   // add
   exists-trace
-  "Ex S F R p0 p1 x n0 n1 n2 a0 b0 a1 b1 s0 t0 s1 t1 s2 t2
-      #o0 #o1 #o #u0 #r0 #c0 #f #u1 #r1 #c1 #fu #u2 #r2 #c2.
+  "Ex S F R p0 p1 x n0 n1 n2 a0 b0 a1 b1 s0 t0 s1 t1 s2 t2 fa0 fb0 fa1 fb1 fa2 fb2
+      #o0 #o1 #o #u0 #r0 #c0 #f #u1 #r1 #c1 #fu #u2 #r2 #c2
+      #a0 #a1 #a2 #b0 #b1 #b2.   // add: accept and confirm of each update
       ChannelOpen(a0, b0, p0) @ #o0
     & ChannelOpen(a1, b1, p1) @ #o1
     & HTLCOffered(S, F, p0, h(x)) @ #o
@@ -229,6 +230,16 @@ lemma Settle_Back_Witness [heuristic={msg_pinned}]:   // add
     & #o0 < #o & #o1 < #o & #o < #u0 & #u0 < #r0 & #r0 < #c0 & #c0 < #f
     & #f < #u1 & #u1 < #r1 & #r1 < #c1 & #c1 < #fu
     & #fu < #u2 & #u2 < #r2 & #r2 < #c2
+    // add: every update is proposed (#u), accepted by B (#a), confirmed by A (#b), revoked (#r)
+    & UpdateAccepted(t0, s0, p0, n0) @ #a0 & NewStateBuilt(s0, t0, p0, n0, fa0, fb0) @ #b0
+    & UpdateAccepted(t1, s1, p1, n1) @ #a1 & NewStateBuilt(s1, t1, p1, n1, fa1, fb1) @ #b1
+    & UpdateAccepted(t2, s2, p1, n2) @ #a2 & NewStateBuilt(s2, t2, p1, n2, fa2, fb2) @ #b2
+    & #u0 < #a0 & #a0 < #b0 & #b0 < #r0
+    & #u1 < #a1 & #a1 < #b1 & #b1 < #r1
+    & #u2 < #a2 & #a2 < #b2 & #b2 < #r2
+    & (All a b p m #i. UpdateAccepted(a, b, p, m) @ #i ==> (#i = #a0 | #i = #a1 | #i = #a2))   // add: pins by event
+    & (All a b p m #i. UpdateProposed(a, b, p, m) @ #i ==> (#i = #u0 | #i = #u1 | #i = #u2))
+    & (All a b q m u v #i. NewStateBuilt(a, b, q, m, u, v) @ #i ==> (m = '0' | #i = #b0 | #i = #b1 | #i = #b2))
     & (All a b p #i. ChannelOpen(a, b, p) @ #i ==> (#i = #o0 | #i = #o1))
     & (All a b p m #i. StateUpdate(a, b, p, m) @ #i ==> (#i = #r0 | #i = #r1 | #i = #r2))
     & (All p op m #i. ChannelUpdateFor(p, op, m) @ #i ==> (#i = #u0 | #i = #u1 | #i = #u2))
