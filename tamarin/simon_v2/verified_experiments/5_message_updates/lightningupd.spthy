@@ -80,6 +80,23 @@ deprio:
 deprio:
     regex "KU[(]"
 
+// add: like msg_pinned, but the pin disjunctions come after the state facts,
+// add: when unification has mostly fixed the values they split on.
+tactic: msg_pinned_late   // add
+presort: s
+prio:
+    regex "^\s*(StateA|StateB|PendingA|PendingB|ProposedA|ReadyToLock|CommittedState[AB])[(]"
+prio:
+    regex "^\s*!(PeerCommit|A_HandshakeDone|ProposalCommitted)[(]" | regex "^\s*A_WaitAck[(]"
+prio:
+    regex "^\s*(Fulfilled|Committed|InFlight|AwaitFulfilled|SenderPending|IntermediaryPending|Route)[(]" | regex "UpdateDone"
+prio:
+    regex "∥"
+deprio:
+    regex "^\s*(UpdateFor|AwaitRoute)[(]"
+deprio:
+    regex "KU[(]"
+
 // Settlement is a real channel update: the sender only settles after a
 // completed update of its channel that commits the preimage.
 lemma Settle_Is_Channel_Update [heuristic={upd}]:
@@ -208,7 +225,7 @@ lemma Forward_Fulfil_Witness [heuristic={msg_pinned}]:   // add
 
 // add: three quarters of Hand_Payment: both adds, the fulfil, and the settle
 // add: committed on the second channel (R -> F); F has not claimed yet.
-lemma Settle_Back_Witness [heuristic={msg_pinned}]:   // add
+lemma Settle_Back_Witness [heuristic={msg_pinned_late}]:   // add
   exists-trace
   "Ex S F R p0 p1 x n0 n1 n2 a0 b0 a1 b1 s0 t0 s1 t1 s2 t2 fa0 fb0 fa1 fb1 fa2 fb2
       #o0 #o1 #o #u0 #r0 #c0 #f #u1 #r1 #c1 #fu #u2 #r2 #c2
