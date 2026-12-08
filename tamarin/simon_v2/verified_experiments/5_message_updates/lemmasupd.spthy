@@ -57,7 +57,7 @@ lemma Update_Without_Negotiation_Witness [heuristic={state_chain}]:   // add
   "Ex A B ptr n #i. StateUpdate(A, B, ptr, n) @ #i
      & not (Ex fA fB #j. NewStateBuilt(A, B, ptr, n, fA, fB) @ #j)"
 
-lemma Funds_Locked_Before_Update [use_induction]:
+lemma Funds_Locked_Before_Update [use_induction, heuristic=S]: // add: heuristic S (11 steps, 68 s)
     "All A B ptr n #i.
        StateUpdate(A, B, ptr, n) @ #i
      ==> Ex #j. FundsLocked(A, B, ptr) @ #j & #j < #i"
@@ -527,7 +527,7 @@ lemma Punish_Enabled [heuristic={enabledness}]:
 // signature is accepted as an invoice).
 // ---------------------------------------------------------------------------
 
-lemma Invoice_Signature_Origin [reuse, heuristic={offer_invoice}]:
+lemma Invoice_Signature_Origin [reuse, heuristic=S]: // add: heuristic S (292 steps, 87 s)
     "All R S y a ltk #i #k.
         !KU(sign(<'invoice', R, S, y, a>, ltk)) @ #i
       & KeyGen(R, ltk) @ #k
