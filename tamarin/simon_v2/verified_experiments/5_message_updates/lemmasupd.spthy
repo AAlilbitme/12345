@@ -6,7 +6,7 @@ lemma ForwardTimeGap [reuse]:
         ForwardExpiries(pin, pout, y, %tin, %tout) @ #f
      ==> %tout << %tin"
 
-lemma state_update [use_induction]:
+lemma state_update [use_induction, heuristic=S]: // add: heuristic S (11 steps, 73 s)
     "All A B ptr n #i.
        StateUpdate(A, B, ptr, n) @ #i
      ==> Ex #j. ChannelOpen(A, B, ptr) @ #j & #j < #i"
