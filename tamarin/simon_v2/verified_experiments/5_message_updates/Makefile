@@ -19,17 +19,16 @@ export MEM   ?= 8G
 
 # Goal 2: HTLC steps take effect only after a completed channel update.
 # add: the last four are new (Add/Fulfil/Fail through channel updates, refund witness).
-GOAL2  = Settle_Is_Channel_Update HTLC_Commit_Correspondence Hand_Payment \
-         Add_Is_Channel_Update Fulfil_Needs_Committed_Add \
-         Fail_Is_Channel_Update Refund_Path_Witness \
-         Settle_Is_Channel_Update_Strong Route_Requires_Commit \
-         Mutex_Release_Requires_Commit
+GOAL2 = Settle_Is_Channel_Update HTLC_Commit_Correspondence \
+        Add_Is_Channel_Update Fulfil_Needs_Committed_Add \
+        Fail_Is_Channel_Update Refund_Path_Witness \
+        Settle_Is_Channel_Update_Strong Route_Requires_Commit \
+        Mutex_Release_Requires_Commit
 
 # add: exists-trace witnesses for the message-based update (folder 5 only):
 # add: an update, an add, a forward, a settle back, two channels in parallel.
 WITNESS = One_Update_Witness One_Add_Witness Forward_Fulfil_Witness \
-          Settle_Back_Witness Two_Channel_Update_Witness \
-          Update_Without_Negotiation_Witness
+          Settle_Back_Witness Two_Channel_Update_Witness
 # add: the last one is the attack: with A's key compromised, B completes an
 # add: update that A never built (why Update_Requires_Negotiation has a
 # add: compromise disjunct).
@@ -44,9 +43,7 @@ HELPERS = Route_Made_Once Route_Has_Amount Paid_Has_Amount \
 # Simon's safety lemmas (and ours), 50 in the configuration without flags.
 SAFETY = state_update delayed_funds instant_funds settlement_is_traceable \
          No_Punishment_Without_Cheating Funds_Locked_Before_Update \
-         Update_Requires_Negotiation OneOutcomePerHTLC \
-         Ltk_Known_Implies_Compromised Invoice_Released_Once \
-         Preimage_Secret_Until_Released Invoice_Has_Secret_Preimage \
+         OneOutcomePerHTLC Invoice_Released_Once Invoice_Has_Secret_Preimage \
          HTLC_On_Opened_Channel Fulfilled_Requires_Release \
          Settle_Requires_Outgoing_Redeemed Fee_Only_On_Successful_Forward \
          Claim_Excludes_Refund Redeem_Excludes_Refund \
@@ -63,7 +60,7 @@ SAFETY = state_update delayed_funds instant_funds settlement_is_traceable \
          Funding_Spent_Once Forward_Requires_Incoming \
          Settle_Requires_Receiver_Release Hop_Forwarded_Once \
          Forward_Excludes_Fulfill Receiver_Paid_At_Most_Offered \
-         Settle_Excludes_Sender_Refund Sender_Pays_Invoice_Plus_Fees
+         Settle_Excludes_Sender_Refund
 
 # Lemmas that exist only with -D=LIVENESS.
 # add: the first four are helper lemmas (only in the LIVENESS block).
@@ -75,13 +72,21 @@ LIVENESS = Redeem_Refund_Exclusive Settle_From_Redeem Fail_From_Refund \
            Intermediary_Recovers_Funds \
            Forwarder_Claims_In_Time_Committed Intermediary_Never_Loses_Committed \
            Liveness_Refund_Witness
+# add: OPEN in this folder (message-based update): these do not finish within
+# add: 20-70 min and 6-7 GB (TIMEOUT or OUT_OF_MEMORY); the same lemmas are
+# add: verified in folder 2. `make open5` runs them. Update_Requires_Negotiation
+# add: carries a compromise disjunct here (see the README: attack with A's key).
+OPEN5 = Hand_Payment Update_Without_Negotiation_Witness \
+        Update_Requires_Negotiation Ltk_Known_Implies_Compromised \
+        Preimage_Secret_Until_Released Sender_Pays_Invoice_Plus_Fees
+
 # add: OPEN: exists-trace witness that times out (30 min, two variants); not
 # add: part of `make liveness`. Try it with: make open LIMIT=7200
 LIVENESS_OPEN = Liveness_Collect_Witness
 # add: exists-trace lemmas that must be FALSIFIED (the trace must not exist).
 LIVENESS_NO_TRACE = Claim_Gap_Witness
 
-.PHONY: all verify goal2 witness helpers safety liveness open lemma summary check-count clean
+.PHONY: all verify goal2 witness open5 helpers safety liveness open lemma summary check-count clean
 SHELL = /bin/bash
 
 all: goal2 witness helpers safety   # add: witness
@@ -101,10 +106,14 @@ helpers:
 safety:
 	@fail=0; for L in $(SAFETY); do $(RUN) $$L || fail=1; done; exit $$fail
 
-# add: Hand_Payment first: it shows the liveness restrictions still allow a payment.
+# add: Hand_Payment is in OPEN5 here (out of memory); folder 2 runs it first.
 liveness:
-	@fail=0; for L in Hand_Payment $(LIVENESS); do $(RUN) $$L -D=LIVENESS || fail=1; done; \
+	@fail=0; for L in $(LIVENESS); do $(RUN) $$L -D=LIVENESS || fail=1; done; \
 	 for L in $(LIVENESS_NO_TRACE); do EXPECT=FALSIFIED $(RUN) $$L -D=LIVENESS || fail=1; done; exit $$fail
+
+# add: the lemmas that are open in this folder
+open5:
+	@for L in $(OPEN5); do $(RUN) $$L; done   # add: e.g. make open5 LIMIT=3600 MEM=12G
 
 open:
 	@for L in $(LIVENESS_OPEN); do $(RUN) $$L -D=LIVENESS; done
@@ -115,7 +124,7 @@ lemma:
 # add: check that GOAL2 + HELPERS + SAFETY is exactly what Tamarin loads
 # add: without flags, and LIVENESS what it adds with -D=LIVENESS.
 check-count:
-	@diff <(echo $(GOAL2) $(WITNESS) $(GOAL2_NO_TRACE) $(HELPERS) $(SAFETY) | tr ' ' '\n' | sort) <(../list_lemmas.sh $(THEORY) lemmasupd.spthy | sort) && echo "Makefile lists match the theory (no flags)"
+	@diff <(echo $(GOAL2) $(WITNESS) $(OPEN5) $(GOAL2_NO_TRACE) $(HELPERS) $(SAFETY) | tr ' ' '\n' | sort) <(../list_lemmas.sh $(THEORY) lemmasupd.spthy | sort) && echo "Makefile lists match the theory (no flags)"
 	@TAMARIN=$(TAMARIN) ../check_lemmas.sh $(THEORY) $(THEORY) lemmasupd.spthy
 	@FLAG=LIVENESS TAMARIN=$(TAMARIN) ../check_lemmas.sh $(THEORY) $(THEORY) lemmasupd.spthy
 

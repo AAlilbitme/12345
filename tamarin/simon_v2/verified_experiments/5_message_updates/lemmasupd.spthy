@@ -62,10 +62,16 @@ lemma Funds_Locked_Before_Update [use_induction, heuristic=S]: // add: heuristic
        StateUpdate(A, B, ptr, n) @ #i
      ==> Ex #j. FundsLocked(A, B, ptr) @ #j & #j < #i"
 
-lemma Update_Requires_Negotiation [use_induction]:
+// add: with A's key compromised the original statement fails (attack, by hand):
+// add: the attacker re-signs A's update for state n1 with its own commitment
+// add: h(x), so B stores h(x) as A's commitment for n1; it then signs an update
+// add: n1 -> n2 itself and reveals x as "A's old secret"; B completes n2, which
+// add: A never built. Hence the compromise disjunct. OPEN: times out (30 min).
+lemma Update_Requires_Negotiation [use_induction, heuristic=S]: // add: disjunct, heuristic
     "All A B ptr n #i.
          StateUpdate(A, B, ptr, n) @ #i
-     ==> Ex fA fB #j. NewStateBuilt(A, B, ptr, n, fA, fB) @ #j & #j < #i"
+     ==> (Ex fA fB #j. NewStateBuilt(A, B, ptr, n, fA, fB) @ #j & #j < #i)
+       | (Ex #c. LtkCompromised(A) @ #c)"
 
 lemma OneOutcomePerHTLC [reuse]:
     "All Up ptr y #i #j.
