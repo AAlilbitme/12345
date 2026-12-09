@@ -95,6 +95,71 @@ Scope: the channel abstraction permits at most one HTLC per payment hash per cha
 
     tamarin-prover lightningupd.spthy --prove=Settle_Is_Channel_Update --prove=Hand_Payment --derivcheck-timeout=600
 
+## 5_message_updates/  (folder 2 with the channel update as a message exchange)
+<!-- add: whole section -->
+Same files as folder 2. The only model change is the channel update:
+`Update_State` / `Update_State_HTLC` (one rule, both parties at once) become
+messages over the network, and each party signs only with its own key:
+
+1. `Update_Propose_A(_HTLC)`: A -> B `update` (old and new state number,
+   balances, operation, A's new commitment), signed by A. Label `UpdateProposed`.
+2. `Update_Accept_B`: B checks A's signature, stores A's new commitment
+   (`!PeerCommit`), B -> A `update_ack` with B's new commitment signed by B.
+   Label `UpdateAccepted`.
+3. `Update_Confirm_A`: A checks B's signature. Label `NewStateBuilt`.
+4. `Revoke_A`: A reveals its old revocation secret.
+5. `Revoke_B`: B checks it against A's old commitment, reveals its own.
+   Labels `StateUpdate`, `!UpdateDone` (the update is complete).
+
+`Publish_Proposed_A` lets A publish its old state while it waits for B's ack.
+The labels keep their meaning, so the lemmas are the same as in folder 2.
+Typing (no change in behaviour, needed for the proofs): state numbers and
+revocation secrets are fresh values (`~n_new`, `~sAold`) in the update rules.
+
+Results (Tamarin 1.10, Maude 3.2, one lemma per call, 20 min / 6 GB per lemma;
+`results.tsv`, revision `daf9bc7`; later commits only move open lemmas into
+the `OPEN5` group):
+
+| Group (`make` target) | Result |
+|---|---|
+| Goal 2 (`goal2`) | 9/9 verified, `Commit_After_Close_Witness` falsified as expected |
+| Witnesses (`witness`) | 5/5 found: `One_Update_Witness` (15 steps), `One_Add_Witness` (21), `Two_Channel_Update_Witness` (30), `Forward_Fulfil_Witness` (55), `Settle_Back_Witness` (97, 17 min) |
+| Helpers (`helpers`) | 5/5 verified |
+| Safety (`safety`) | 46/46 verified |
+| Liveness (`liveness`, `-D=LIVENESS`) | 13/14 verified, `Claim_Gap_Witness` falsified as expected; `Liveness_Refund_Witness` out of memory at 6 GB (rerun with 12 GB in progress) |
+| Open (`open5`) | 6 lemmas, see below |
+
+Heuristic `S` instead of the custom tactics proves `state_update`,
+`Funds_Locked_Before_Update`, `Invoice_Signature_Origin`,
+`Invoice_Authenticates_Settlement` and `Settle_Back_Witness`.
+`Invoice_Authenticates_Settlement` now comes after `Offer_Requires_Invoice`
+(made `[reuse]`), and its compromise disjunct no longer requires the
+compromise to happen before the settle (same form as `Offer_Requires_Invoice`).
+
+Open in this folder (all verified in folder 2):
+- `Hand_Payment` (the full payment, four updates over two channels): out of
+  memory at 7 GB after 71 min, with every update pinned by event. Its two
+  halves are found (`Forward_Fulfil_Witness`, `Settle_Back_Witness`).
+- `Ltk_Known_Implies_Compromised`, `Preimage_Secret_Until_Released`,
+  `Sender_Pays_Invoice_Plus_Fees`: time out (20 min), with the custom tactics
+  and with `S`. Tamarin reports no open message chains; the search is larger
+  because every update is now a message.
+- `Update_Requires_Negotiation` is **false as stated when A's key is
+  compromised**. The attack, by hand:
+  1. The attacker re-signs A's update to n1 with its own commitment h(x), so B
+     stores h(x) as A's commitment for n1.
+  2. It then signs an update n1 -> n2 itself and reveals x as A's old secret.
+  3. B completes n2, which A never built.
+
+  The lemma now has the disjunct "or A is compromised"; this version times out
+  (30 min). `Update_Without_Negotiation_Witness`, which searches for this
+  trace, runs out of memory (6 GB). In folder 2 there is no such trace: the
+  update is one joint rule.
+
+    make                 # goal2 + witness + helpers + safety
+    make liveness
+    make open5 LIMIT=3600 MEM=12G
+
 ## 3_deadline_theorem/  (core models, standalone)
 | File | What |
 |---|---|
