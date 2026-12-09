@@ -1,0 +1,582 @@
+% =====================================================================
+% Bibliography for the thesis (biblatex + biber, style=authoryear).
+% Entries marked with "% TODO" need a manual check before submission.
+% =====================================================================
+
+% ---------------------------------------------------------------------
+% Author's own papers, supplementary artifacts and repositories
+% ---------------------------------------------------------------------
+
+% TODO verify: add pages and DOI of the CSF 2025 proceedings version
+% (not found; arXiv:2502.12848 confirmed).
+@inproceedings{busi2025strandsrocq,
+  author    = {Busi, Matteo and Focardi, Riccardo and Luccio, Flaminia L.},
+  title     = {Strands {Rocq}: Why is a Security Protocol Correct, Mechanically?},
+  booktitle = {38th IEEE Computer Security Foundations Symposium (CSF 2025)},
+  publisher = {IEEE},
+  year      = {2025},
+  eprint    = {2502.12848},
+  eprinttype = {arXiv},
+}
+
+% TODO: add URL of the StrandsRocq repository (the CSF 2025 paper links it).
+@online{busi2025strandsrocqrepo,
+  author    = {Busi, Matteo and Focardi, Riccardo and Luccio, Flaminia L.},
+  title     = {{StrandsRocq}: Mechanization of Strand Spaces in {Rocq}},
+  year      = {2025},
+  note      = {Source code repository. TODO: add URL},
+}
+
+% Supplementary material of: M. Busi, R. Focardi, S. Gul, F. L. Luccio,
+% "Automated Analysis of Key Management Policies", ITASEC & SERICS 2025,
+% CEUR Workshop Proceedings Vol-3962, paper 64.
+% TODO: add URL of the online models.
+@online{busi2025itasecsupp,
+  author    = {Busi, Matteo and Focardi, Riccardo and Gul, Sana and Luccio, Flaminia L.},
+  title     = {Automated Analysis of Key Management Policies: {Tamarin} Models},
+  year      = {2025},
+  note      = {Supplementary material for the ITASEC \& SERICS 2025 paper. TODO: add URL},
+}
+
+% TODO verify: full author list of the NordSec 2026 paper; add URL.
+@online{busi2026nordsecsupp,
+  author    = {Busi, Matteo and others},
+  title     = {{PolicyCompiler}: Policy-Parametric {Tamarin} Analysis of Key Management Policies},
+  year      = {2026},
+  note      = {Supplementary artifact (Tamarin models, scripts and verification results). TODO: add URL},
+}
+
+% TODO verify: full author list of the CSR 2026 paper; add URL.
+@online{gul2026csrsupp,
+  author    = {Gul, Sana and others},
+  title     = {Formal Verification of a Provisioning Protocol for Low-Cost {IoT} Devices: {Tamarin} Models},
+  year      = {2026},
+  note      = {Supplementary material (Tamarin source files). TODO: add URL},
+}
+
+% ---------------------------------------------------------------------
+% Key management, PKCS#11 and security APIs
+% ---------------------------------------------------------------------
+
+@book{schneier1996applied,
+  author    = {Schneier, Bruce},
+  title     = {Applied Cryptography: Protocols, Algorithms, and Source Code in {C}},
+  edition   = {2},
+  publisher = {John Wiley \& Sons},
+  address   = {New York},
+  year      = {1996},
+}
+
+@inproceedings{clulow2003security,
+  author    = {Clulow, Jolyon},
+  title     = {On the Security of {PKCS} \#11},
+  booktitle = {Cryptographic Hardware and Embedded Systems -- CHES 2003},
+  editor    = {Walter, Colin D. and Ko{\c{c}}, {\c{C}}etin K. and Paar, Christof},
+  series    = {Lecture Notes in Computer Science},
+  volume    = {2779},
+  pages     = {411--425},
+  publisher = {Springer},
+  year      = {2003},
+  doi       = {10.1007/978-3-540-45238-6_32},
+}
+
+@manual{oasis2022pkcs11,
+  author       = {{OASIS}},
+  title        = {{PKCS} \#11 Specification Version 3.1},
+  editor       = {Bong, Dieter and Cox, Tony},
+  organization = {OASIS PKCS 11 Technical Committee},
+  note         = {Committee Specification 01},
+  date         = {2022-08-11},
+  url          = {https://docs.oasis-open.org/pkcs11/pkcs11-spec/v3.1/pkcs11-spec-v3.1.html},
+}
+
+@inproceedings{bortolozzo2010attacking,
+  author    = {Bortolozzo, Matteo and Centenaro, Matteo and Focardi, Riccardo and Steel, Graham},
+  title     = {Attacking and Fixing {PKCS}\#11 Security Tokens},
+  booktitle = {Proceedings of the 17th ACM Conference on Computer and Communications Security (CCS '10)},
+  pages     = {260--269},
+  publisher = {ACM},
+  year      = {2010},
+  doi       = {10.1145/1866307.1866337},
+}
+
+@article{centenaro2013type,
+  author    = {Centenaro, Matteo and Focardi, Riccardo and Luccio, Flaminia L.},
+  title     = {Type-Based Analysis of Key Management in {PKCS}\#11 Cryptographic Devices},
+  journal   = {Journal of Computer Security},
+  volume    = {21},
+  number    = {6},
+  pages     = {971--1007},
+  year      = {2013},
+  doi       = {10.3233/JCS-130479},
+}
+
+% TODO verify: page range (IEEE Xplore lists an odd range starting at 62).
+@inproceedings{dax2019wrap,
+  author    = {Dax, Alexander and K{\"u}nnemann, Robert and Tangermann, Sven and Backes, Michael},
+  title     = {How to Wrap it Up -- A Formally Verified Proposal for the Use of Authenticated Wrapping in {PKCS}\#11},
+  booktitle = {2019 IEEE 32nd Computer Security Foundations Symposium (CSF)},
+  publisher = {IEEE},
+  year      = {2019},
+  doi       = {10.1109/CSF.2019.00012},
+}
+
+@article{delaune2010formal,
+  author    = {Delaune, St{\'e}phanie and Kremer, Steve and Steel, Graham},
+  title     = {Formal Security Analysis of {PKCS}\#11 and Proprietary Extensions},
+  journal   = {Journal of Computer Security},
+  volume    = {18},
+  number    = {6},
+  pages     = {1211--1245},
+  year      = {2010},
+  doi       = {10.3233/JCS-2009-0394},
+}
+
+@inproceedings{focardi2021cloud,
+  author    = {Focardi, Riccardo and Luccio, Flaminia L.},
+  title     = {A Formally Verified Configuration for Hardware Security Modules in the Cloud},
+  booktitle = {Proceedings of the 2021 ACM SIGSAC Conference on Computer and Communications Security (CCS '21)},
+  pages     = {412--428},
+  publisher = {ACM},
+  year      = {2021},
+  doi       = {10.1145/3460120.3484785},
+}
+
+@incollection{focardi2021strands,
+  author    = {Focardi, Riccardo and Luccio, Flaminia L.},
+  title     = {Secure Key Management Policies in Strand Spaces},
+  booktitle = {Protocols, Strands, and Logic: Essays Dedicated to Joshua Guttman on the Occasion of his 66.66th Birthday},
+  series    = {Lecture Notes in Computer Science},
+  volume    = {13066},
+  pages     = {175--197},
+  publisher = {Springer},
+  year      = {2021},
+  doi       = {10.1007/978-3-030-91631-2_10},
+}
+
+@incollection{focardi2011introduction,
+  author    = {Focardi, Riccardo and Luccio, Flaminia L. and Steel, Graham},
+  title     = {An Introduction to Security {API} Analysis},
+  booktitle = {Foundations of Security Analysis and Design VI (FOSAD Tutorial Lectures)},
+  series    = {Lecture Notes in Computer Science},
+  volume    = {6858},
+  pages     = {35--65},
+  publisher = {Springer},
+  year      = {2011},
+  doi       = {10.1007/978-3-642-23082-0_2},
+}
+
+@inproceedings{froschle2011concepts,
+  author    = {Fr{\"o}schle, Sibylle and Sommer, Nils},
+  title     = {Concepts and Proofs for Configuring {PKCS}\#11 {APIs}},
+  booktitle = {Formal Aspects of Security and Trust (FAST 2011)},
+  series    = {Lecture Notes in Computer Science},
+  volume    = {7140},
+  pages     = {131--147},
+  publisher = {Springer},
+  year      = {2012},
+  doi       = {10.1007/978-3-642-29420-4_9},
+}
+
+@inproceedings{gonzalez2015maude,
+  author    = {Gonz{\'a}lez-Burgue{\~n}o, Antonio and Santiago, Sonia and Escobar, Santiago and Meadows, Catherine and Meseguer, Jos{\'e}},
+  title     = {Analysis of the {PKCS}\#11 {API} Using the {Maude-NPA} Tool},
+  booktitle = {Security Standardisation Research (SSR 2015)},
+  editor    = {Chen, Liqun and Matsuo, Shin'ichiro},
+  series    = {Lecture Notes in Computer Science},
+  volume    = {9497},
+  pages     = {86--106},
+  publisher = {Springer},
+  year      = {2015},
+  doi       = {10.1007/978-3-319-27152-1_5},
+}
+
+@inproceedings{kunnemann2015backward,
+  author    = {K{\"u}nnemann, Robert},
+  title     = {Automated Backward Analysis of {PKCS}\#11 v2.20},
+  booktitle = {Principles of Security and Trust (POST 2015)},
+  editor    = {Focardi, Riccardo and Myers, Andrew C.},
+  series    = {Lecture Notes in Computer Science},
+  volume    = {9036},
+  pages     = {219--238},
+  publisher = {Springer},
+  year      = {2015},
+  doi       = {10.1007/978-3-662-46666-7_12},
+}
+
+% TODO verify: could not find a 2014 document; Graham Steel's authenticated /
+% secure key-wrap proposals to the OASIS PKCS 11 TC found online date from
+% 2015-2016 (e.g. "CS Key Wrap for PKCS#11 F2F", 2015-04-15). Check the
+% exact title, date and URL in the OASIS PKCS 11 TC document archive.
+@misc{steel2014proposal,
+  author       = {Steel, Graham},
+  title        = {Secure Key Wrap Proposal},
+  howpublished = {Contribution to the OASIS PKCS 11 Technical Committee},
+  year         = {2014},
+  note         = {TODO: verify title and date, add URL},
+}
+
+@inproceedings{thayer1998strand,
+  author    = {Thayer F{\'a}brega, F. Javier and Herzog, Jonathan C. and Guttman, Joshua D.},
+  title     = {Strand Spaces: Why is a Security Protocol Correct?},
+  booktitle = {Proceedings of the 1998 IEEE Symposium on Security and Privacy},
+  pages     = {160--171},
+  publisher = {IEEE},
+  year      = {1998},
+  doi       = {10.1109/SECPRI.1998.674832},
+}
+
+@article{cortier2022sources,
+  author    = {Cortier, V{\'e}ronique and Delaune, St{\'e}phanie and Dreier, Jannik and Klein, Elise},
+  title     = {Automatic Generation of Sources Lemmas in {Tamarin}: Towards Automatic Proofs of Security Protocols},
+  journal   = {Journal of Computer Security},
+  volume    = {30},
+  number    = {4},
+  pages     = {573--598},
+  year      = {2022},
+  doi       = {10.3233/JCS-210053},
+}
+
+% Journal version published online first in 2019 (TSE early access);
+% volume/issue of the final version not verified, so omitted.
+@article{kruger2019crysl,
+  author    = {Kr{\"u}ger, Stefan and Sp{\"a}th, Johannes and Ali, Karim and Bodden, Eric and Mezini, Mira},
+  title     = {{CrySL}: An Extensible Approach to Validating the Correct Usage of Cryptographic {APIs}},
+  journal   = {IEEE Transactions on Software Engineering},
+  year      = {2019},
+  doi       = {10.1109/TSE.2019.2948910},
+}
+
+% Page range in the TrustCom 2022 proceedings not verified, so omitted.
+@inproceedings{wickert2022fix,
+  author    = {Wickert, Anna-Katharina and Baumg{\"a}rtner, Lars and Schlichtig, Michael and Narasimhan, Krishna and Mezini, Mira},
+  title     = {To Fix or Not to Fix: A Critical Study of Crypto-misuses in the Wild},
+  booktitle = {2022 IEEE International Conference on Trust, Security and Privacy in Computing and Communications (TrustCom)},
+  publisher = {IEEE},
+  year      = {2022},
+  eprint    = {2209.11103},
+  eprinttype = {arXiv},
+}
+
+% ---------------------------------------------------------------------
+% Protocol verification (Noise, TLS, EDHOC, tools)
+% ---------------------------------------------------------------------
+
+@online{perrin2018noise,
+  author    = {Perrin, Trevor},
+  title     = {The {Noise} Protocol Framework},
+  version   = {Revision 34},
+  date      = {2018-07-11},
+  url       = {https://noiseprotocol.org/noise.html},
+}
+
+@inproceedings{meier2013tamarin,
+  author    = {Meier, Simon and Schmidt, Benedikt and Cremers, Cas and Basin, David},
+  title     = {The {TAMARIN} Prover for the Symbolic Analysis of Security Protocols},
+  booktitle = {Computer Aided Verification (CAV 2013)},
+  editor    = {Sharygina, Natasha and Veith, Helmut},
+  series    = {Lecture Notes in Computer Science},
+  volume    = {8044},
+  pages     = {696--701},
+  publisher = {Springer},
+  year      = {2013},
+  doi       = {10.1007/978-3-642-39799-8_48},
+}
+
+@article{blanchet2016proverif,
+  author    = {Blanchet, Bruno},
+  title     = {Modeling and Verifying Security Protocols with the Applied Pi Calculus and {ProVerif}},
+  journal   = {Foundations and Trends in Privacy and Security},
+  volume    = {1},
+  number    = {1--2},
+  pages     = {1--135},
+  year      = {2016},
+  doi       = {10.1561/3300000004},
+}
+
+@inproceedings{bhargavan2017tls,
+  author    = {Bhargavan, Karthikeyan and Blanchet, Bruno and Kobeissi, Nadim},
+  title     = {Verified Models and Reference Implementations for the {TLS} 1.3 Standard Candidate},
+  booktitle = {2017 IEEE Symposium on Security and Privacy (SP)},
+  pages     = {483--502},
+  publisher = {IEEE},
+  year      = {2017},
+  doi       = {10.1109/SP.2017.26},
+}
+
+@inproceedings{cremers2017tls,
+  author    = {Cremers, Cas and Horvat, Marko and Hoyland, Jonathan and Scott, Sam and van der Merwe, Thyla},
+  title     = {A Comprehensive Symbolic Analysis of {TLS} 1.3},
+  booktitle = {Proceedings of the 2017 ACM SIGSAC Conference on Computer and Communications Security (CCS '17)},
+  pages     = {1773--1788},
+  publisher = {ACM},
+  year      = {2017},
+  doi       = {10.1145/3133956.3134063},
+}
+
+@inproceedings{girol2020noise,
+  author    = {Girol, Guillaume and Hirschi, Lucca and Sasse, Ralf and Jackson, Dennis and Cremers, Cas and Basin, David},
+  title     = {A Spectral Analysis of {Noise}: A Comprehensive, Automated, Formal Analysis of {Diffie-Hellman} Protocols},
+  booktitle = {29th USENIX Security Symposium (USENIX Security 20)},
+  pages     = {1857--1874},
+  publisher = {USENIX Association},
+  year      = {2020},
+}
+
+@inproceedings{jacomme2023edhoc,
+  author    = {Jacomme, Charlie and Klein, Elise and Kremer, Steve and Racouchot, Ma{\"i}wenn},
+  title     = {A Comprehensive, Formal and Automated Analysis of the {EDHOC} Protocol},
+  booktitle = {32nd USENIX Security Symposium (USENIX Security 23)},
+  pages     = {5881--5898},
+  publisher = {USENIX Association},
+  year      = {2023},
+}
+
+% ---------------------------------------------------------------------
+% Lightning Network chapter (keys from paper/goal2/refs.tex)
+% ---------------------------------------------------------------------
+
+@online{nakamoto2008,
+  author    = {Nakamoto, Satoshi},
+  title     = {Bitcoin: A Peer-to-Peer Electronic Cash System},
+  year      = {2008},
+  url       = {https://bitcoin.org/bitcoin.pdf},
+}
+
+@online{poon2016,
+  author    = {Poon, Joseph and Dryja, Thaddeus},
+  title     = {The {Bitcoin} {Lightning} Network: Scalable Off-Chain Instant Payments},
+  year      = {2016},
+  url       = {https://lightning.network/lightning-network-paper.pdf},
+}
+
+@online{bolts,
+  author    = {{Lightning Network}},
+  title     = {{Lightning/bolts}: {BOLT}: {Basis of Lightning Technology} (Lightning Network Specifications)},
+  year      = {2026},
+  url       = {https://github.com/lightning/bolts},
+}
+
+% Statistics page; record the access date used for the "170M$" figure.
+@online{oneml2026,
+  author    = {{1ML}},
+  title     = {Lightning Network Statistics -- {Bitcoin} Mainnet},
+  year      = {2026},
+  url       = {https://1ml.com/statistics},
+}
+
+@online{bip11,
+  author    = {Andresen, Gavin},
+  title     = {{BIP} 11: {M-of-N} Standard Transactions},
+  year      = {2011},
+  url       = {https://github.com/bitcoin/bips/blob/master/bip-0011.mediawiki},
+}
+
+@online{bip141,
+  author    = {Lombrozo, Eric and Lau, Johnson and Wuille, Pieter},
+  title     = {{BIP} 141: Segregated Witness (Consensus Layer)},
+  year      = {2015},
+  url       = {https://github.com/bitcoin/bips/blob/master/bip-0141.mediawiki},
+}
+
+@inproceedings{tikhomirov2020,
+  author    = {Tikhomirov, Sergei and Moreno-Sanchez, Pedro and Maffei, Matteo},
+  title     = {A Quantitative Analysis of Security, Anonymity and Scalability for the {Lightning} Network},
+  booktitle = {2020 IEEE European Symposium on Security and Privacy Workshops (EuroS\&PW)},
+  pages     = {387--396},
+  publisher = {IEEE},
+  year      = {2020},
+  doi       = {10.1109/EuroSPW51379.2020.00059},
+}
+
+@inproceedings{malavolta2019,
+  author    = {Malavolta, Giulio and Moreno-Sanchez, Pedro and Schneidewind, Clara and Kate, Aniket and Maffei, Matteo},
+  title     = {Anonymous Multi-Hop Locks for Blockchain Scalability and Interoperability},
+  booktitle = {Proceedings 2019 Network and Distributed System Security Symposium (NDSS)},
+  publisher = {Internet Society},
+  year      = {2019},
+  doi       = {10.14722/ndss.2019.23330},
+}
+
+@inproceedings{aumayr2021,
+  author    = {Aumayr, Lukas and Ersoy, Oguzhan and Erwig, Andreas and Faust, Sebastian and Host{\'a}kov{\'a}, Kristina and Maffei, Matteo and Moreno-Sanchez, Pedro and Riahi, Siavash},
+  title     = {Generalized Channels from Limited Blockchain Scripts and Adaptor Signatures},
+  booktitle = {Advances in Cryptology -- ASIACRYPT 2021},
+  editor    = {Tibouchi, Mehdi and Wang, Huaxiong},
+  series    = {Lecture Notes in Computer Science},
+  volume    = {13091},
+  pages     = {635--664},
+  publisher = {Springer},
+  year      = {2021},
+  doi       = {10.1007/978-3-030-92075-3_22},
+}
+
+% Proceedings: iFM 2025 (20th Int. Conf. on Integrated Formal Methods,
+% Paris, 2025), LNCS 16194, released Nov. 2025 with 2026 imprint.
+% TODO verify: chapter DOI (not found), pages taken from the draft refs.
+@inproceedings{grundmann2026,
+  author    = {Grundmann, Matthias and Hartenstein, Hannes},
+  title     = {Security of the {Lightning} Network: Model Checking a Stepwise Refinement with {TLA+}},
+  booktitle = {Integrated Formal Methods (iFM 2025)},
+  editor    = {Damiani, Ferruccio and Farrell, Marie},
+  series    = {Lecture Notes in Computer Science},
+  volume    = {16194},
+  pages     = {313--335},
+  publisher = {Springer Nature Switzerland},
+  year      = {2026},
+}
+
+% First author completed from the arXiv version (arXiv:2503.07200):
+% Grzegorz Fabiański. Published in FC 2025 proceedings (Garman and
+% Moreno-Sanchez, eds., Springer 2026; book DOI 10.1007/978-3-032-07024-1).
+% TODO verify: LNCS volume number (Part I is LNCS 15751) and chapter DOI.
+@inproceedings{litos2026,
+  author    = {Fabia{\'n}ski, Grzegorz and Stefa{\'n}ski, Rafa{\l} and Thyfronitis Litos, Orfeas Stefanos},
+  title     = {A Formally Verified {Lightning} Network},
+  booktitle = {Financial Cryptography and Data Security (FC 2025)},
+  editor    = {Garman, Christina and Moreno-Sanchez, Pedro},
+  series    = {Lecture Notes in Computer Science},
+  volume    = {15751},
+  pages     = {3--20},
+  publisher = {Springer Nature Switzerland},
+  year      = {2026},
+  doi       = {10.1007/978-3-032-07024-1_1},
+}
+
+@article{dolevyao1983,
+  author    = {Dolev, Danny and Yao, Andrew C.},
+  title     = {On the Security of Public Key Protocols},
+  journal   = {IEEE Transactions on Information Theory},
+  volume    = {29},
+  number    = {2},
+  pages     = {198--208},
+  year      = {1983},
+  doi       = {10.1109/TIT.1983.1056650},
+}
+
+@inproceedings{blanchet2006,
+  author    = {Blanchet, Bruno},
+  title     = {A Computationally Sound Mechanized Prover for Security Protocols},
+  booktitle = {2006 IEEE Symposium on Security and Privacy (S\&P'06)},
+  pages     = {140--154},
+  publisher = {IEEE},
+  year      = {2006},
+  doi       = {10.1109/SP.2006.1},
+}
+
+@inproceedings{barthe2011,
+  author    = {Barthe, Gilles and Gr{\'e}goire, Benjamin and Heraud, Sylvain and Zanella B{\'e}guelin, Santiago},
+  title     = {Computer-Aided Security Proofs for the Working Cryptographer},
+  booktitle = {Advances in Cryptology -- CRYPTO 2011},
+  editor    = {Rogaway, Phillip},
+  series    = {Lecture Notes in Computer Science},
+  volume    = {6841},
+  pages     = {71--90},
+  publisher = {Springer},
+  year      = {2011},
+  doi       = {10.1007/978-3-642-22792-9_5},
+}
+
+@inproceedings{baelde2021,
+  author    = {Baelde, David and Delaune, St{\'e}phanie and Jacomme, Charlie and Koutsos, Adrien and Moreau, Sol{\`e}ne},
+  title     = {An Interactive Prover for Protocol Verification in the Computational Model},
+  booktitle = {2021 IEEE Symposium on Security and Privacy (SP)},
+  pages     = {537--554},
+  publisher = {IEEE},
+  year      = {2021},
+  doi       = {10.1109/SP40001.2021.00078},
+}
+
+@inproceedings{jeanteur2024,
+  author    = {Jeanteur, Simon and Kov{\'a}cs, Laura and Maffei, Matteo and Rawson, Michael},
+  title     = {{CryptoVampire}: Automated Reasoning for the Complete Symbolic Attacker Cryptographic Model},
+  booktitle = {2024 IEEE Symposium on Security and Privacy (SP)},
+  pages     = {3165--3183},
+  publisher = {IEEE Computer Society},
+  year      = {2024},
+  doi       = {10.1109/SP54263.2024.00246},
+}
+
+@inproceedings{blanchet2001,
+  author    = {Blanchet, Bruno},
+  title     = {An Efficient Cryptographic Protocol Verifier Based on {Prolog} Rules},
+  booktitle = {14th IEEE Computer Security Foundations Workshop (CSFW-14)},
+  pages     = {82--96},
+  publisher = {IEEE Computer Society},
+  year      = {2001},
+  doi       = {10.1109/CSFW.2001.930138},
+}
+
+@inproceedings{meier2013,
+  author    = {Meier, Simon and Schmidt, Benedikt and Cremers, Cas and Basin, David},
+  title     = {The {TAMARIN} Prover for the Symbolic Analysis of Security Protocols},
+  booktitle = {Computer Aided Verification (CAV 2013)},
+  editor    = {Sharygina, Natasha and Veith, Helmut},
+  series    = {Lecture Notes in Computer Science},
+  volume    = {8044},
+  pages     = {696--701},
+  publisher = {Springer},
+  year      = {2013},
+  doi       = {10.1007/978-3-642-39799-8_48},
+}
+
+@inproceedings{lipp2019,
+  author    = {Lipp, Benjamin and Blanchet, Bruno and Bhargavan, Karthikeyan},
+  title     = {A Mechanised Cryptographic Proof of the {WireGuard} Virtual Private Network Protocol},
+  booktitle = {2019 IEEE European Symposium on Security and Privacy (EuroS\&P)},
+  pages     = {231--246},
+  publisher = {IEEE},
+  year      = {2019},
+  doi       = {10.1109/EuroSP.2019.00026},
+}
+
+@inproceedings{cremers2017,
+  author    = {Cremers, Cas and Horvat, Marko and Hoyland, Jonathan and Scott, Sam and van der Merwe, Thyla},
+  title     = {A Comprehensive Symbolic Analysis of {TLS} 1.3},
+  booktitle = {Proceedings of the 2017 ACM SIGSAC Conference on Computer and Communications Security (CCS '17)},
+  pages     = {1773--1788},
+  publisher = {ACM},
+  year      = {2017},
+  doi       = {10.1145/3133956.3134063},
+}
+
+@inproceedings{mccorry2019,
+  author    = {McCorry, Patrick and Bakshi, Surya and Bentov, Iddo and Meiklejohn, Sarah and Miller, Andrew},
+  title     = {Pisa: Arbitration Outsourcing for State Channels},
+  booktitle = {Proceedings of the 1st ACM Conference on Advances in Financial Technologies (AFT '19)},
+  pages     = {16--30},
+  publisher = {ACM},
+  year      = {2019},
+  doi       = {10.1145/3318041.3355461},
+}
+
+% Only found as an arXiv preprint (no peer-reviewed venue located).
+% Author order follows arXiv:2201.08686 (the draft refs list Jonker before Mauw).
+% TODO verify: whether a published version exists.
+@online{smith2022,
+  author     = {Smith, Zach and Mauw, Sjouke and Jonker, Hugo and Lee, Hyunwoo},
+  title      = {Modelling Agent-Skipping Attacks in Message Forwarding Protocols},
+  year       = {2022},
+  eprint     = {2201.08686},
+  eprinttype = {arXiv},
+}
+
+@inproceedings{backes2017,
+  author    = {Backes, Michael and Dreier, Jannik and Kremer, Steve and K{\"u}nnemann, Robert},
+  title     = {A Novel Approach for Reasoning about Liveness in Cryptographic Protocols and its Application to Fair Exchange},
+  booktitle = {2017 IEEE European Symposium on Security and Privacy (EuroS\&P)},
+  pages     = {76--91},
+  publisher = {IEEE},
+  year      = {2017},
+  doi       = {10.1109/EuroSP.2017.12},
+}
+
+@inproceedings{kiayias2020,
+  author    = {Kiayias, Aggelos and Thyfronitis Litos, Orfeas Stefanos},
+  title     = {A Composable Security Treatment of the {Lightning} Network},
+  booktitle = {2020 IEEE 33rd Computer Security Foundations Symposium (CSF)},
+  pages     = {334--349},
+  publisher = {IEEE},
+  year      = {2020},
+  doi       = {10.1109/CSF49147.2020.00031},
+}

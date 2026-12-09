@@ -1,0 +1,99 @@
+% Macros shared by Chapters 2 and 3 (key management policies).
+% Moved here from mainmatter/3/itasec.tex and mainmatter/5/nordsec.tex so that
+% the policy figures can be used in the Background chapter too.
+% Loaded in the preamble of thesis.tex.
+
+% Policy graphs (redrawn from the paper)
+\newcommand{\polPlain}{%
+\begin{tikzpicture}[node distance=9mm]
+  \node[kt] (k1) {$K_1$};
+  \node[kt,right=of k1] (k2) {$K_2$};
+  \node[right=6mm of k2] (dots) {$\cdots$};
+  \node[kt,right=6mm of dots] (kn) {$K_N$};
+  \node[kt,right=of kn] (d) {$D$};
+  \draw[pe] (k1) -- node[lb]{e/d} (k2);
+  \draw[pe] (k2) -- node[lb]{e/d} (dots);
+  \draw[pe] (dots) -- node[lb]{e/d} (kn);
+  \draw[pe] (kn) -- node[lb]{e/d} (d);
+\end{tikzpicture}}
+\newcommand{\polMinimal}{%
+\begin{tikzpicture}[node distance=9mm]
+  \node[kt] (k1) {$K_1$};
+  \node[kt,right=of k1] (k2) {$K_2$};
+  \node[kt,right=of k2] (d) {$D$};
+  \draw[pe] (k1) -- node[lb]{e/d} (k2);
+  \draw[pe] (k2) -- node[lb]{e/d} (d);
+\end{tikzpicture}}
+\newcommand{\polThree}{%
+\begin{tikzpicture}[node distance=9mm]
+  \node[kt] (k1) {$K_1$};
+  \node[kt,right=of k1] (k2) {$K_2$};
+  \node[kt,right=of k2] (k3) {$K_3$};
+  \node[kt,right=of k3] (d) {$D$};
+  \draw[pe] (k1) -- node[lb]{e/d} (k2);
+  \draw[pe] (k2) -- node[lb]{e/d} (k3);
+  \draw[pe] (k3) -- node[lb]{e/d} (d);
+\end{tikzpicture}}
+\newcommand{\polSelfWrap}{%
+\begin{tikzpicture}[node distance=9mm]
+  \node[kt] (k1) {$K_1$};
+  \node[kt,right=of k1] (k2) {$K_2$};
+  \node[kt,right=of k2] (d) {$D$};
+  \draw[pe] (k1) to[out=120,in=60,looseness=6] node[lb]{e/d} (k1);
+  \draw[pe] (k1) -- node[lb]{e/d} (k2);
+  \draw[pe] (k2) -- node[lb]{e/d} (d);
+\end{tikzpicture}}
+\newcommand{\polDiamond}{%
+\begin{tikzpicture}
+  \node[kt] (k1) at (0,0) {$K_1$};
+  \node[kt] (k2) at (1.3,0.9) {$K_2$};
+  \node[kt] (k3) at (2.7,0.9) {$K_3$};
+  \node[kt] (k4) at (2,-0.9) {$K_4$};
+  \node[kt] (d) at (4,0) {$D$};
+  \draw[pe] (k1) to[bend left=15] node[lb,left]{e/d} (k2);
+  \draw[pe] (k2) -- node[lb]{e/d} (k3);
+  \draw[pe] (k3) to[bend left=15] node[lb,right]{e/d} (d);
+  \draw[pe] (k1) to[bend right=15] node[lb,below left]{e/d} (k4);
+  \draw[pe] (k4) to[bend right=15] node[lb,below right]{e/d} (d);
+\end{tikzpicture}}
+\newcommand{\polSecureDiamond}{%
+\begin{tikzpicture}
+  \node[kt] (k1) at (0,0) {$K_1$};
+  \node[kt] (k2) at (1.8,0.9) {$K_2$};
+  \node[kt] (k3) at (1.8,-0.9) {$K_3$};
+  \node[kt] (d) at (3.6,0) {$D$};
+  \draw[pe] (k1) to[bend left=15] node[lb,left]{e/d} (k2);
+  \draw[pe] (k2) to[bend left=15] node[lb,right]{e} (d);
+  \draw[pe] (k1) to[bend right=15] node[lb,below left]{e/d} (k3);
+  \draw[pe] (k3) to[bend right=15] node[lb,below right]{d} (d);
+\end{tikzpicture}}
+
+\newcommand{\cm}{\textcolor{green!50!black}{\ding{51}}}
+\newcommand{\xm}{\textcolor{red!70!black}{\ding{55}}}
+\newcommand{\pmk}{\textcolor{red!70!black}{$\ast$}}
+\newcommand{\op}[1]{\texttt{#1}}
+
+% Lattice of the 16 single-key policies. Argument: list of red nodes.
+% Void policies (U, D, UD) are gray, all others green.
+\newcommand{\policylattice}[1]{%
+\begin{tikzpicture}[x=0.95cm,y=0.85cm,
+  pn/.style={draw,rounded corners=1pt,font=\tiny\ttfamily,inner sep=1.5pt,minimum width=6mm}]
+  \def\redset{#1}
+  \foreach \n/\x/\y in {Z/0/0, W/-1.5/1, U/-0.5/1, E/0.5/1, D/1.5/1,
+      WU/-2.5/2, WE/-1.5/2, WD/-0.5/2, UE/0.5/2, UD/1.5/2, ED/2.5/2,
+      WUE/-1.5/3, WUD/-0.5/3, WED/0.5/3, UED/1.5/3, WUED/0/4} {
+    \coordinate (\n) at (\x,\y);
+  }
+  \foreach \a/\b in {Z/W,Z/U,Z/E,Z/D,
+      W/WU,U/WU,W/WE,E/WE,W/WD,D/WD,U/UE,E/UE,U/UD,D/UD,E/ED,D/ED,
+      WU/WUE,WE/WUE,UE/WUE,WU/WUD,WD/WUD,UD/WUD,WE/WED,WD/WED,ED/WED,
+      UE/UED,UD/UED,ED/UED,WUE/WUED,WUD/WUED,WED/WUED,UED/WUED} {
+    \draw (\a) -- (\b);
+  }
+  \foreach \n in {Z,W,U,E,D,WU,WE,WD,UE,UD,ED,WUE,WUD,WED,UED,WUED} {
+    \def\col{green!25}
+    \foreach \vd in {U,D,UD} {\ifthenelse{\equal{\n}{\vd}}{\xdef\col{gray!25}}{}}
+    \foreach \r in \redset {\ifthenelse{\equal{\n}{\r}}{\xdef\col{red!45}}{}}
+    \node[pn,fill=\col] at (\n) {\ifthenelse{\equal{\n}{Z}}{-}{\n}};
+  }
+\end{tikzpicture}}

@@ -1,0 +1,510 @@
+\chapter{Secure Key Provisioning for Low-Cost IoT Devices}\label{ch:csr}
+
+
+
+\section{Introduction}\label{sec:csr:intro}
+In Chapter~\ref{ch:keymgmt}, we assumed that the keys were already stored in a trusted device.
+In this chapter, we explain how a key is placed in the device.
+This process is known as provisioning.
+We focus on low-cost IoT devices that do not have a secure element to protect the key.
+
+The Internet of Things (IoT) has become a foundational component of modern digital infrastructure, spanning industrial automation, smart homes, logistics, healthcare, and critical infrastructure.
+A fundamental requirement in these deployments is secure device provisioning, namely the process by which a device is initialized with cryptographic credentials and securely enrolled into its target system.
+Weaknesses at this stage can permanently compromise devices and enable large scale attacks.
+
+Provisioning security is particularly challenging in the low-cost segment of the IoT market.
+Many devices are produced under strict cost constraints, where adding dedicated secure elements or hardware security modules is economically infeasible.
+As a result, designers must rely on general purpose microcontrollers with limited computational capabilities and without hardware backed key protection.
+At the same time, IoT supply chains are increasingly complex and globally distributed.
+Devices may pass through multiple manufacturing, integration, and distribution stages before reaching their operational environment.
+This enlarged supply chain significantly increases the attack surface, enabling adversaries to attempt device cloning, firmware modification, or credential extraction prior to deployment.
+
+These constraints create a fundamental tension between security and cost.
+High assurance solutions typically rely on specialized hardware and complex trust infrastructures, which are incompatible with low budget devices.
+Conversely, ad hoc lightweight solutions often lack rigorous security analysis and may fail under realistic attacker models.
+Given the subtle nature of cryptographic protocol design, informal reasoning is insufficient, especially in adversarial supply chain scenarios.
+Formal verification is therefore essential to obtain strong and well defined security guarantees.
+
+In this work, we address these challenges by designing and formally verifying a minimal and resource-conscious provisioning protocol tailored for low-cost IoT devices without secure elements.
+Our design is based on a simplified variant of the Noise framework~\citep{perrin2018noise}, chosen for its clear security goals and modular structure.
+We adapt and restrict the framework to minimize computational overhead and implementation complexity while preserving strong authentication and key establishment properties.
+
+We formally model and verify the protocol using the Tamarin prover~\citep{meier2013tamarin}.
+Tamarin allows us to specify a precise symbolic attacker model with full control over the network and to reason about authentication and secrecy properties in a rigorous manner.
+Our model captures realistic adversarial capabilities, including supply chain interference prior to deployment.
+Using Tamarin, we establish authentication and session key secrecy under explicitly formalized trust assumptions, in particular regarding ephemeral key protection and the integrity of the manufacturing channel.
+
+To the best of our knowledge, this is the first provisioning protocol specifically targeting low budget IoT devices without secure elements that is accompanied by formal verification.
+Our contribution demonstrates that meaningful security guarantees can be achieved even in cost constrained environments, provided that protocol design and verification are considered jointly.
+
+\paragraph{Chapter structure.}
+Section~\ref{sec:csr:related} presents the Noise framework and related work.
+Section~\ref{sec:csr:design} describes the provisioning protocol design.
+Section~\ref{sec:csr:model} details the formal model in Tamarin, and Section~\ref{sec:csr:results} the verification results.
+Section~\ref{sec:csr:models} gives more detail on the Tamarin models than the paper had space for.
+Section~\ref{sec:csr:discussion} concludes the chapter.
+The background on Tamarin is given in Chapter~\ref{ch:background}.
+
+\section{Noise Framework and Related Work}\label{sec:csr:related}The Noise Protocol Framework~\citep{perrin2018noise} defines a modular approach to constructing authenticated key exchange and secure channel protocols based on Diffie-Hellman operations.
+A Noise handshake pattern specifies an ordered sequence of message exchanges together with the associated Diffie-Hellman computations (e.g., static-static, ephemeral-static, ephemeral-ephemeral) used to derive shared secrets.
+Noise maintains an internal state consisting of a chaining key and a transcript hash, which are updated as messages are processed.
+From these values, symmetric encryption keys are derived and used with AEAD to provide confidentiality and authentication.
+The framework defines a catalog of standard handshake patterns with well-understood security properties under standard assumptions.
+
+Formal verification tools such as ProVerif~\citep{blanchet2016proverif} and the Tamarin Prover~\citep{meier2013tamarin} are widely used to establish secrecy and authentication properties of cryptographic protocols under symbolic attacker models, and they have been successfully applied to the verification of real-world protocols such as TLS~\citep{bhargavan2017tls,cremers2017tls}.
+
+The formal security of Noise handshake patterns has been analyzed comprehensively by \citet{girol2020noise}, who provided an automated symbolic verification of Diffie-Hellman-based handshake patterns defined in the framework.
+Similarly, \citet{jacomme2023edhoc} conducted a detailed formal analysis of the EDHOC protocol, a lightweight authenticated key exchange standardized for constrained IoT devices, verifying its authentication and secrecy guarantees.
+
+In contrast to these works, which focus on the cryptographic structure of key exchange protocols, our contribution models and verifies a provisioning workflow in which a Noise-inspired handshake is embedded within a manufacturing and key-installation process.
+By explicitly capturing supply-chain assumptions, device key installation, and cross-manufacturer interference conditions, our analysis extends formal verification beyond the handshake layer to the broader provisioning context.
+This section presents the design of our lightweight provisioning protocol for low-cost IoT devices without hardware-backed key protection.
+The protocol is engineered for constrained environments and realistic supply-chain threat assumptions.
+Here, lightweight refers to reduced protocol complexity: two message flights, Diffie-Hellman and AEAD only, no certificate validation on the device, and no explicit Noise transcript state management.
+
+Our primary objective is to enable secure enrollment of freshly manufactured devices into the vendor's infrastructure while preventing credential exposure, device cloning, and unauthorized firmware manipulation, even in the presence of an untrusted manufacturing environment.
+To achieve this, we decouple manufacturing operations from cryptographic trust establishment.
+The manufacturer computer is treated as an untrusted relay that facilitates communication but must not gain access to long-term device secrets.
+
+The protocol is structured in three phases:
+(i) secure channel establishment between the manufacturer computer and the provisioning server,
+(ii) installation and execution of a minimal provisioning firmware on the device, and
+(iii) a customized Noise-based authenticated key exchange between the device and the provisioning server, relayed by the manufacturer.
+The key exchange establishes a confidential session channel through which device-specific credentials are provisioned.
+
+Our design deliberately restricts the Noise framework to a simplified and computationally lightweight pattern while preserving strong mutual authentication and session key secrecy.
+The resulting construction minimizes implementation complexity on resource-constrained microcontrollers and supports rigorous formal analysis.
+
+\begin{figure}[htbp]
+  \centering
+  \footnotesize
+  \begin{tikzpicture}[x=1cm,y=-0.62cm]
+    \node[font=\footnotesize\bfseries] at (0,0) {Device $\mathcal{D}$};
+    \node[font=\footnotesize\bfseries] at (3,0) {Manuf.\ $\mathcal{M}$};
+    \node[font=\footnotesize\bfseries] at (6,0) {Server $\mathcal{S}$};
+    \foreach \x in {0,3,6} \draw[dashed] (\x,0.5) -- (\x,15.5);
+    \node[font=\scriptsize\itshape,fill=white] at (3,1.2) {Phase 1: Secure Channel Establishment};
+    \draw[{Stealth}-{Stealth}] (3,2.3) -- node[above,font=\scriptsize]{Mutual TLS} (6,2.3);
+    \node[font=\scriptsize\itshape,fill=white] at (3,3.3) {Phase 2: Test Firmware Installation};
+    \draw[-{Stealth}] (3,4.4) -- node[above,font=\scriptsize]{Firmware Request} (6,4.4);
+    \draw[-{Stealth}] (6,5.6) -- node[above,font=\scriptsize]{Firmware Image, $s_i$} (3,5.6);
+    \node[font=\scriptsize,align=center] at (1.5,7.3) {Flash firmware\\Disable debug\\Functional tests};
+    \node[font=\scriptsize\itshape,align=center,fill=white] at (3,9.3) {Phase 3: Authenticated Key Exchange\\(Noise Handshake, $\mathcal{M}$ as relay)};
+    \draw[-{Stealth}] (0,11.2) -- node[above,font=\scriptsize]{$E_i, \tau_1$} (3,11.2);
+    \draw[-{Stealth}] (3,12.4) -- node[above,font=\scriptsize]{$E_i, \tau_1$} (6,12.4);
+    \draw[-{Stealth}] (6,13.6) -- node[above,font=\scriptsize]{$\mathsf{Enc}_{k_1}(E_r), \tau_2$} (3,13.6);
+    \draw[-{Stealth}] (3,14.8) -- node[above,font=\scriptsize]{$\mathsf{Enc}_{k_1}(E_r), \tau_2$} (0,14.8);
+  \end{tikzpicture}
+  \caption{Provisioning protocol.}
+  \label{fig:csr:protocol}
+\end{figure}
+
+\subsection{Actors and Threat Model}The provisioning architecture involves three entities:
+\begin{itemize}
+  \item \textbf{Provisioning Server ($\mathcal{S}$):} A trusted server operated by the device vendor. It manages device provisioning, distributes firmware, and injects cryptographic material into devices.
+  \item \textbf{Manufacturer Computer ($\mathcal{M}$):} An untrusted machine located at the manufacturing facility. It connects locally to the device via a debug/programming interface and remotely to the provisioning server via the Internet. $\mathcal{M}$ contains a vendor-provided secure element used to establish a mutually authenticated TLS channel with $\mathcal{S}$.
+  \item \textbf{Device ($\mathcal{D}$):} A freshly assembled device without firmware, credentials, or secret material.
+\end{itemize}
+We assume the following threat model and trust assumptions:
+\begin{itemize}
+  \item The provisioning server $\mathcal{S}$ is fully trusted.
+  \item The manufacturer computer $\mathcal{M}$ is untrusted and may be malicious.
+  \item Communication between $\mathcal{M}$ and $\mathcal{S}$ is protected by mutually authenticated TLS using credentials stored in the secure element.
+  \item The device $\mathcal{D}$ initially contains no secrets.
+\end{itemize}
+Under the modeled assumptions on the TLS channel and firmware handling, the protocol prevents $\mathcal{M}$ from learning long-term device secrets, even though it relays messages between $\mathcal{D}$ and $\mathcal{S}$.
+
+\subsection{Provisioning Workflow}Provisioning proceeds in three phases as depicted in Figure~\ref{fig:csr:protocol}.
+
+\paragraph{Phase 1: Secure Channel Establishment.}
+$\mathcal{M}$ establishes a mutually authenticated TLS channel with $\mathcal{S}$ using its hardware-backed credentials.
+All subsequent communication between $\mathcal{M}$ and $\mathcal{S}$ occurs over this channel.
+
+\paragraph{Phase 2: Test Firmware Installation.}
+\begin{enumerate}
+  \item $\mathcal{M} \to \mathcal{S}$: Request provisioning firmware.
+  \item $\mathcal{S} \to \mathcal{M}$: Return firmware image. The firmware contains the device long-term private key $s_i$, which is generated by $\mathcal{S}$ and transmitted exclusively over the mutually authenticated TLS channel.
+  \item $\mathcal{M}$ flashes the firmware onto $\mathcal{D}$.
+  \item $\mathcal{M}$ permanently disables the debug interface of $\mathcal{D}$ to prevent further external read/write access to memory.
+  \item $\mathcal{M}$ restarts $\mathcal{D}$ and performs functional tests.
+\end{enumerate}
+After debug locking, extraction of $s_i$ via the external interface is no longer possible.
+The provisioning firmware contains only the minimal logic required to execute the authenticated key exchange.
+
+\paragraph{Phase 3: Authenticated Key Exchange and Secret Injection.}
+$\mathcal{M}$ instructs $\mathcal{S}$ to initiate a Noise-based authenticated key exchange with $\mathcal{D}$.
+During this phase, $\mathcal{M}$ acts strictly as a relay.
+\begin{enumerate}
+  \item $\mathcal{D}$ and $\mathcal{S}$ execute a customized Noise handshake.
+  \item A shared session key $k_{sess}$ is derived.
+  \item Over the resulting secure channel, $\mathcal{S}$ provisions additional long-term device credentials.
+\end{enumerate}
+After successful provisioning, the temporary provisioning logic is erased or permanently disabled.
+Only a minimal bootloader responsible for loading the production firmware remains active.
+
+\subsection{Customized Noise-Based Handshake}We use the following cryptographic notation.
+The protocol relies on Diffie-Hellman key exchange over a cyclic group generated by $G$.
+Lowercase symbols denote private keys and uppercase symbols denote public keys.
+Static key pairs are written $(s_i, S_i)$ and $(s_r, S_r)$ for initiator and responder, respectively.
+Ephemeral key pairs $(e_i, E_i)$ and $(e_r, E_r)$ are freshly generated for each execution and erased after use.
+Given a private key $x$ and public key $Y$, we denote the Diffie-Hellman computation by $\mathsf{DH}(x, Y)$.
+We assume the standard correctness property:
+\[
+  \mathsf{DH}(x, Y) = \mathsf{DH}(y, X) \quad \text{whenever } X = xG \text{ and } Y = yG.
+\]
+Key derivation is performed using a hash-based key derivation function $\mathsf{HKDF}(\cdot)$.
+Authenticated encryption is denoted by $\mathsf{AEAD\_Enc}_k(m)$ and decryption/verification by $\mathsf{AEAD\_Dec}_k(c)$.
+
+At the beginning of the handshake, both parties possess their own static key pairs.
+The device is provisioned with $s_i$ and $S_r$ during Phase~2.
+
+\paragraph{Message 1 (Initiator $\to$ Responder).}
+\[
+\begin{array}{rcl}
+  (e_i, E_i) & \leftarrow & \mathsf{GenEphemeral}()\\
+  ES & = & \mathsf{DH}(e_i, S_r)\\
+  SS & = & \mathsf{DH}(s_i, S_r)\\
+  k_1 & = & \mathsf{HKDF}(ES \,\|\, SS)\\
+  \tau_1 & = & \mathsf{AEAD\_Enc}_{k_1}(\epsilon)
+\end{array}
+\]
+The initiator sends $(E_i, \tau_1)$.
+
+\paragraph{Message 2 (Responder $\to$ Initiator).}
+Upon receiving $E_i$, the responder computes:
+\[
+\begin{array}{rcl}
+  ES & = & \mathsf{DH}(s_r, E_i)\\
+  SS & = & \mathsf{DH}(s_r, S_i)\\
+  k_1 & = & \mathsf{HKDF}(ES \,\|\, SS)
+\end{array}
+\]
+If $\mathsf{AEAD\_Dec}_{k_1}(\tau_1)$ is successful, the responder proceeds:
+\[
+\begin{array}{rcl}
+  (e_r, E_r) & \leftarrow & \mathsf{GenEphemeral}()\\
+  EE & = & \mathsf{DH}(e_r, E_i)\\
+  SE & = & \mathsf{DH}(e_r, S_i)\\
+  k_2 & = & \mathsf{HKDF}(k_1 \,\|\, EE \,\|\, SE)
+\end{array}
+\]
+Thus, $k_2$ depends on the previously derived key material $k_1$, capturing the incremental nature of the key schedule.
+The responder sends:
+\[
+  \mathsf{AEAD\_Enc}_{k_1}(E_r), \qquad \tau_2 = \mathsf{AEAD\_Enc}_{k_2}(\epsilon).
+\]
+
+\paragraph{Finalization.}
+The initiator decrypts and verifies the encrypted $E_r$, recomputes $EE$ and $SE$, derives $k_2$, and verifies $\tau_2$.
+Upon successful verification, both parties derive the session key $k_{sess} = k_2$.
+
+Our construction is inspired by the Noise KK pattern, in which the initiator knows the responder's static public key in advance, but deliberately simplifies the standard Noise state machine.
+In particular, we omit the explicit transcript hash and chaining key variables and instead employ an incremental key derivation process in which successive Diffie-Hellman outputs are incorporated through HKDF invocations.
+Authentication is achieved via explicit AEAD verification rather than implicit transcript binding.
+
+Furthermore, static public keys are provisioned out-of-band during the manufacturing phase and are therefore not transmitted as part of the handshake itself.
+These design choices reduce implementation complexity and state management requirements while preserving the mutual authentication and session key establishment properties required in our setting.
+
+\section{Formal Model}\label{sec:csr:model}
+We modelled the provisioning protocol in the Tamarin prover using a small symbolic theory supporting Diffie-Hellman, symmetric encryption and hashing.
+The model focuses on the provisioning handshake (a simplified Noise-like two-message pattern) and an abstracted TLS phase used to convey the device long-term secret into the device during manufacturing.
+We do not represent the full TLS handshake.
+Instead we represent the effect of a mutually-authenticated channel by facts that capture payload availability (\texttt{!TLS\_payload}) and the installation of the device long-term key (\texttt{!DeviceLtk}).
+The model allows both passive leaks of the TLS payload (\texttt{TLSleak}) and an abstract integrity break (\texttt{TLSinject}).
+Lemmas are stated under assumptions that exclude these behaviours when required.
+Below we summarise the main modeling choices and show the most relevant Tamarin fragments used in proofs.
+
+\subsection{Modelling Highlights}\paragraph{Key material.}
+The server long-term keypair is generated by a single rule that creates both the private scalar and the public group element (Listing~\ref{lst:csr:server}).
+The device long-term secret is generated and installed during the abstracted TLS phase (Listing~\ref{lst:csr:tls}) and then used in the Noise-like handshake.
+
+\paragraph{Noise-like handshake.}
+The initiator (the device) generates an ephemeral secret $e_i$ and uses the server static public key $S_r$ together with its own static secret $s_i$ to derive the first key material $k_1$ (Listing~\ref{lst:csr:dinit}).
+The responder (server) then replies with its ephemeral $E_r$ encrypted under $k_1$ and provides key confirmation in a second AEAD under the derived $k_2$.
+The device then finalises and obtains $k_2$ (Listing~\ref{lst:csr:dresp}).
+This mirrors the KK style structure but is simplified for constrained devices.
+
+\paragraph{Adversary model.}
+Tamarin's Dolev-Yao intruder controls the network.
+We provide dedicated rules for revealing long-term keys and ephemerals to model compromise.
+TLS compromises are modelled via two rules: a passive leak (\texttt{TLSleak}) and an integrity/binding break (\texttt{TLSinject}).
+Security claims are made conditional on excluding these compromises where appropriate.
+
+The listings below reproduce the core rules of the model as they appear in the paper.
+
+\begin{lstlisting}[style=tamarin,caption={Server $\mathcal{S}$ key pair generation.},label={lst:csr:server}]
+rule S_Register_Static:
+  [ Fr(~sr) ]
+-->
+  [ !ServerLtk($S, ~sr),
+    !ServerLtPk($S, 'g'^~sr) ]
+\end{lstlisting}
+
+\begin{lstlisting}[style=tamarin,caption={Abstract TLS installation of the device $\mathcal{D}$ long-term key.},label={lst:csr:tls}]
+rule Init_TLS:
+  [ !ServerLtPk(S, srp),
+    Fr(~si) ]
+-->
+  [ TLS_Establish($M, S, $D, ~si, srp) ]
+
+rule TLS_OK:
+  [ TLS_Establish(M, S, D, si, srp) ]
+-->
+  [ !TLS_payload(M, S, D, si, srp),
+    !DeviceLtk(D, si),
+    DeviceReady(D, M, S, si, srp),
+    ServerReady(S, M, D, 'g'^si, srp) ]
+\end{lstlisting}
+
+\begin{lstlisting}[style=tamarin,caption={Device $\mathcal{D}$ initiates the Noise-like handshake.},label={lst:csr:dinit}]
+rule D_Init:
+  let
+    eip = 'g'^~ei
+    ES  = srp^~ei
+    SS  = srp^si
+    k1  = h(<'HKDF_1', ES, SS>)
+    t1  = senc('empty',k1)
+  in
+  [ Fr(~ei),
+    DeviceReady($D, $M, $S, si, srp) ]
+-->
+  [ Out(<eip, t1>),
+    St_I($D, $M, $S, ~ei, si, k1, srp),
+    !Eph_Device($D, ~ei) ]
+\end{lstlisting}
+
+\begin{lstlisting}[style=tamarin,caption={Device $\mathcal{D}$ finalises and obtains $k_2$.},label={lst:csr:dresp}]
+rule D_Response_Init:
+  let
+    EE = Er^~ei
+    SE = Er^~si
+    k2 = h(<'HKDF_2', k1, EE, SE>)
+  in
+  [ In(<senc(<'k1',Er>,k1),
+        senc('empty',k2)>),
+    St_I($D, $M, $S, ~ei, ~si, k1, srp) ]
+-->
+  [ Secret_K2_Device($D, $S, $M, k2),
+    St_Device_Ready($D, $M, $S, k2) ]
+\end{lstlisting}We verified protocol executability, session-key secrecy, authentication, and secrecy of the provisioned device secret under a range of compromise assumptions.
+The analysis highlights which trust assumptions are essential for security and which compromises lead to concrete attacks.
+
+\paragraph{Device compromise.}
+Device compromise is modeled by the rule \texttt{RevealLtk(Device)}, which releases the device long-term secret $s_i$ to the adversary.
+Under this compromise, both session-key secrecy and authentication attacks become possible in the unconstrained model.
+More precisely:
+\begin{itemize}
+  \item \textbf{Session-key secrecy.}
+  If the device long-term key is revealed and the device ephemeral secret is also revealed (\texttt{RevealEph(Device)}), the adversary can derive the session key $k_2$.
+  Session-key secrecy is therefore restored by explicitly excluding ephemeral compromise:
+\begin{lstlisting}[style=tamarin]
+not (Ex #j. RevealEph(Device) @ j)
+\end{lstlisting}
+  \item \textbf{Authentication and provisioning secrecy.}
+  If, in addition to device compromise, the abstract TLS integrity break (\texttt{TLSinject}) is permitted, the adversary can mount authentication attacks by injecting malicious ready states.
+  Authentication and provisioning secrecy are restored by excluding TLS integrity violations:
+\begin{lstlisting}[style=tamarin]
+not (Ex M D #j. TLSinject(M,Server,D) @ j)
+\end{lstlisting}
+\end{itemize}
+Thus, device long-term compromise alone does not invalidate the claims provided that ephemeral secrets remain protected and TLS integrity is maintained.
+
+\paragraph{Server compromise.}
+Server compromise is modeled by the action \texttt{RevealLtk(Server)}. It releases the server's long-term private key $s_r$.
+In this case, no attacks are possible as long as the device long-term secret remains confidential.
+However, if the device public key (equivalently, the device long-term secret)\footnote{In the model the device public key $S_i$ is known only to the server. It is never sent on the network, so the adversary can learn it only by learning $s_i$.} is also leaked, both session-key secrecy and authentication properties can be violated.
+This reflects the fact that the handshake includes a static-static Diffie-Hellman component, so compromising both static keys allows reconstruction of the derived key material.
+
+\paragraph{TLS payload leakage.}
+The rule \texttt{TLSleak} models passive disclosure of the TLS payload used to install the device long-term secret.
+When this leakage is allowed, authentication attacks become possible, in particular cross-manufacturer exploits where one manufacturer can interfere with another device's provisioning flow.
+These attacks are prevented by excluding both TLS integrity violations and device-ephemeral compromise:
+\begin{lstlisting}[style=tamarin]
+not (Ex M D #j. TLSinject(M,Server,D) @ j)
+not (Ex #j. RevealEph(Device) @ j)
+\end{lstlisting}
+
+\paragraph{Summary of trust assumptions.}
+The formal analysis therefore shows that the protocol achieves:
+\begin{itemize}
+  \item Session-key secrecy, provided that device ephemerals are not revealed and TLS integrity is preserved.
+  \item Authentication and provisioning secrecy, provided that TLS integrity is preserved and the device ephemeral secret remains confidential.
+\end{itemize}
+The results make explicit the minimal trust boundary required for secure provisioning: protection of ephemeral device secrets during execution and integrity of the TLS channel used during manufacturing.
+Under these assumptions, the model establishes confidentiality of the provisioned secret and agreement between device and server on successful completion.
+
+
+\section{The Tamarin Models in Detail}\label{sec:csr:models}
+There was not enough space in the paper to include all the details.
+This section provides more details about the Tamarin models.
+The analysis relies on three different model files.
+All three share the same protocol rules, but they differ in the assumptions made in their lemmas.
+\begin{itemize}
+  \item \texttt{NoCompromise.spthy} is the baseline. Its lemmas exclude the compromise of the device and server long-term keys and TLS compromise of the session. Ephemeral keys may still be revealed.
+  \item \texttt{Device-compromise.spthy} allows the device long-term key to be revealed.
+  \item \texttt{TLSleak.spthy} allows the TLS payload to leak.
+\end{itemize}
+
+\subsection{Provisioning and Compromise Rules} 
+After the handshake, two rules are applied.
+First, the server sends a new device secret, which is encrypted with the session key $k_2$.
+Second, the device receives this secret, and the protocol finishes.
+\begin{lstlisting}[style=tamarin]
+rule Server_Provision:
+  [ St_Server_Ready(Server, Manufacturer, Device, k2),
+    Fr(~device_secret) ]
+--[ Provisioning(Server, Manufacturer, Device, ~device_secret) ]->
+  [ Out(senc(<'secret',~device_secret>, k2)) ]
+
+rule Device_Receive_Keys:
+  [ In(senc(<'secret',s>, k2)),
+    St_Device_Ready(Device, Manufacturer, Server, k2) ]
+--[ ProtocolComplete(Device, Manufacturer, Server, s) ]->
+  [ ]
+\end{lstlisting}
+The tag \texttt{'secret'} is used to avoid confusion with the key confirmation message $\tau_2$.
+
+Each type of secret has its own rule to model compromise.
+In each rule, the secret is sent to the adversary and an action is recorded in the trace.
+These rules are listed in Table~\ref{tab:csr:reveal}.
+In the model files, device compromise is represented by the action \texttt{RevealBk(Device)}.
+In the paper and in Section~\ref{sec:csr:results}, it is referred to as \texttt{RevealLtk(Device)}.
+Both names refer to the same rule.
+The listings in Section~\ref{sec:csr:model} use the shorter names of the paper.
+In the model files, the rules are named \code{Server_Register_Static}, \code{Device_Init}, and \code{Device_Response_Init}, while the fact \code{!DeviceLtk} is named \code{!DeviceBk}.
+Here, \code{Secret_K2_Device} is an action of \code{Device_Response_Init}, not a state fact.
+
+\begin{table}[htbp]
+  \centering
+  \small
+  \resizebox{\textwidth}{!}{%
+  \begin{tabular}{lll}
+    \toprule
+    Rule & Action & Secret revealed\\
+    \midrule
+    \texttt{Reveal\_Server\_Ltk} & \texttt{RevealLtk(Server)} & server long-term key $s_r$\\
+    \texttt{Reveal\_Server\_LtPk} & \texttt{RevealLtPk(Server)} & server public key $S_r$\\
+    \texttt{Reveal\_Device\_Ltk} & \texttt{RevealBk(Device)} & device long-term key $s_i$\\
+    \texttt{Reveal\_Eph\_Device} & \texttt{RevealEph(Device)} & device ephemeral $e_i$\\
+    \texttt{Reveal\_Eph\_Server} & \texttt{RevealEph(Server)} & server ephemeral $e_r$\\
+    \texttt{TLSleak} & \texttt{TLSleak(M,S,D)} & TLS payload, including $s_i$\\
+    \texttt{TLSinject} & \texttt{TLSinject(M,S,D)} & none, the adversary injects a fake state\\
+    \bottomrule
+  \end{tabular}}
+  \caption{Compromise rules in the provisioning model.}
+  \label{tab:csr:reveal}
+\end{table}
+
+\subsection{Lemmas}
+
+Each model file includes four lemmas.
+\begin{itemize}
+  \item \texttt{executable} is a sanity lemma. It shows that the protocol can complete when nothing is compromised.
+  \item \texttt{session\_key\_secrecy} states that the session key $k_2$ obtained by the device is never known to the adversary.
+  \item \texttt{authentication} states that if the device completes with a secret, then the server provisioned that same secret to that same device and manufacturer before.
+  \item \texttt{provisioning\_secrecy} states that the provisioned device secret is never known to the adversary.
+\end{itemize}
+For example, the authentication lemma in the baseline model is as follows:
+\begin{lstlisting}[style=tamarin]
+lemma authentication [reuse]:
+  "All Device Manufacturer Server secret #i.
+    ProtocolComplete(Device, Manufacturer, Server, secret) @ i
+    & not (Ex #j. RevealBk(Device) @ j)
+    & not (Ex #j. RevealLtk(Server) @ j)
+    & not (Ex #j. TLSleak(Manufacturer,Server,Device) @ j)
+    & not (Ex #j. TLSinject(Manufacturer,Server,Device) @ j)
+    ==>
+     (Ex #k. Provisioning(Server, Manufacturer,
+                          Device, secret) @ k & k < i)"
+\end{lstlisting}
+
+\subsection{Assumptions in Each Model}
+
+Table~\ref{tab:csr:assumptions} shows which compromises are excluded by each model's security lemmas.
+A check mark indicates that the compromise is excluded.
+For the two compromise models, the excluded TLS integrity break applies to all manufacturers and devices of the server, not just the current session.
+This approach prevents cross-manufacturer interference.
+
+\begin{table}[htbp]
+  \centering
+  \small
+  \resizebox{\textwidth}{!}{%
+  \begin{tabular}{lccc}
+    \toprule
+    Excluded in the lemmas & \texttt{NoCompromise} & \texttt{Device-compromise} & \texttt{TLSleak}\\
+    \midrule
+    \texttt{RevealBk(Device)}  & \checkmark & & \checkmark\\
+    \texttt{RevealLtk(Server)} & \checkmark & \checkmark & \checkmark\\
+    \texttt{TLSleak}, same session & \checkmark & \checkmark & \\
+    \texttt{TLSinject}, same session & \checkmark & & \\
+    \texttt{TLSinject}, any session of the server & & \checkmark & \checkmark\\
+    \texttt{RevealEph(Device)} & & \checkmark & \checkmark\\
+    \bottomrule
+  \end{tabular}}
+  \caption{Compromises excluded by the security lemmas of each model. For \texttt{Device-compromise}, session key secrecy keeps the same-session \texttt{TLSinject} exclusion of the baseline.}
+  \label{tab:csr:assumptions}
+\end{table}
+
+\paragraph{Results.}
+We ran all three models again using Tamarin 1.10.0.
+All lemmas were verified in each of the three files.
+Table~\ref{tab:csr:steps} shows the number of proof steps for each lemma.
+Each file takes between one and two minutes to process.
+
+\begin{table}[htbp]
+  \centering
+  \small
+  \resizebox{\textwidth}{!}{%
+  \begin{tabular}{lccc}
+    \toprule
+    Lemma & \texttt{NoCompromise} & \texttt{Device-compromise} & \texttt{TLSleak}\\
+    \midrule
+    \texttt{executable} & 8 & 8 & 8\\
+    \texttt{session\_key\_secrecy} & 27 & 14 & 14\\
+    \texttt{authentication} & 99 & 69 & 69\\
+    \texttt{provisioning\_secrecy} & 24 & 126 & 126\\
+    \bottomrule
+  \end{tabular}}
+  \caption{Proof steps for each lemma. All lemmas are verified.}
+  \label{tab:csr:steps}
+\end{table}
+
+\subsection{Reproducibility}
+
+
+The Tamarin source files for verification are available as online supplementary material~\citep{gul2026csrsupp}.
+To run an automated proof search, use \texttt{tamarin-prover --prove --derivcheck-timeout=0} on a model file.
+% NEW: with the default timeout, Tamarin warns that the derivation check timed out.
+If you use the default timeout, Tamarin reports that the derivation check timed out.
+If you set no timeout, all wellformedness checks pass.
+You can also explore the models with \texttt{tamarin-prover interactive}.
+
+\section{Discussion}\label{sec:csr:discussion}
+In this chapter we presented a lightweight provisioning protocol designed for low-cost IoT devices without dedicated secure elements and provided a formal verification using the Tamarin prover.
+The formal model allowed us to make all security assumptions explicit and to precisely characterize the conditions under which session-key secrecy, authentication, and provisioning secrecy hold.
+
+The analysis confirms that the protocol achieves its intended guarantees provided that (i) device ephemeral secrets are not disclosed during execution and (ii) the integrity of the TLS channel used during manufacturing is preserved.
+The model also clarifies the impact of long-term key compromise on both device and server, and shows how certain attacks arise only when multiple compromise conditions are combined.
+
+A central outcome of the verification effort is the identification of the critical trust boundary at the manufacturing stage.
+Although the manufacturer should be generally considered untrusted with respect to network behavior, the security properties rely on the assumption that firmware installation and key handling are not maliciously altered outside the modeled TLS channel.
+In practice, this highlights the importance of protecting provisioning firmware and preventing unauthorized manipulation of device keys during production.
+
+Furthermore, the formal analysis revealed that some attack traces can only be excluded by ruling out cross-manufacturer interference, modeled by the \texttt{TLSinject} rule.
+In complex supply-chain scenarios involving multiple production sites or subcontractors, such cross-domain interactions may represent a realistic risk.
+The need to explicitly exclude these behaviors demonstrates the value of formal modeling in uncovering subtle dependency conditions that may otherwise remain implicit.
+
+Overall, our results show that meaningful security guarantees are achievable in cost-constrained IoT environments under enforced manufacturing integrity and ephemeral key protection.
+Future work will focus on reducing manufacturing-time trust and strengthening resilience against cross-domain supply-chain threats.
+
+This chapter explained how to install a key into a device when the trust assumptions are clear.
+In this chapter and in Chapter~\ref{ch:keymgmt}, the protocols are brief, and the state only increases.
+Keys and policies remain unchanged over time.
+They are not removed or modified.
+Many protocols maintain a state that can change as time passes.
+Payment channels are an example of this.
+Two parties may update a shared balance multiple times.
+They also need a way to revoke previous states.
+The Lightning Network takes this concept even further.
+It links channels together into routes, so a single payment can involve several parties.
+In the next chapter, we will apply these same techniques to the Lightning Network.
