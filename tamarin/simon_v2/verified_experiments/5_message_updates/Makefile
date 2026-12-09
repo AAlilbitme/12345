@@ -5,7 +5,7 @@
 # add: OUT_OF_MEMORY, ERROR) and appends a row with git revision, tool
 # add: versions, flags, limits and result to results.tsv. Full logs: logs/.
 #
-#   make                 goal2 + helpers + safety (no flags)
+#   make                 goal2 + witness + helpers + safety (no flags)
 #   make liveness        lemmas that exist only with -D=LIVENESS
 #   make summary         counts per result from results.tsv
 #   make lemma L=Hand_Payment [FLAGS=-D=LIVENESS]
@@ -24,6 +24,15 @@ GOAL2  = Settle_Is_Channel_Update HTLC_Commit_Correspondence Hand_Payment \
          Fail_Is_Channel_Update Refund_Path_Witness \
          Settle_Is_Channel_Update_Strong Route_Requires_Commit \
          Mutex_Release_Requires_Commit
+
+# add: exists-trace witnesses for the message-based update (folder 5 only):
+# add: an update, an add, a forward, a settle back, two channels in parallel.
+WITNESS = One_Update_Witness One_Add_Witness Forward_Fulfil_Witness \
+          Settle_Back_Witness Two_Channel_Update_Witness \
+          Update_Without_Negotiation_Witness
+# add: the last one is the attack: with A's key compromised, B completes an
+# add: update that A never built (why Update_Requires_Negotiation has a
+# add: compromise disjunct).
 
 # add: exists-trace lemma that must be FALSIFIED (the trace must not exist).
 GOAL2_NO_TRACE = Commit_After_Close_Witness
@@ -72,15 +81,19 @@ LIVENESS_OPEN = Liveness_Collect_Witness
 # add: exists-trace lemmas that must be FALSIFIED (the trace must not exist).
 LIVENESS_NO_TRACE = Claim_Gap_Witness
 
-.PHONY: all verify goal2 helpers safety liveness open lemma summary check-count clean
+.PHONY: all verify goal2 witness helpers safety liveness open lemma summary check-count clean
 SHELL = /bin/bash
 
-all: goal2 helpers safety
+all: goal2 witness helpers safety   # add: witness
 verify: all
 
 goal2:
 	@fail=0; for L in $(GOAL2); do $(RUN) $$L || fail=1; done; \
 	 for L in $(GOAL2_NO_TRACE); do EXPECT=FALSIFIED $(RUN) $$L || fail=1; done; exit $$fail
+
+# add: witness lemmas
+witness:
+	@fail=0; for L in $(WITNESS); do $(RUN) $$L || fail=1; done; exit $$fail
 
 helpers:
 	@fail=0; for L in $(HELPERS); do $(RUN) $$L || fail=1; done; exit $$fail
@@ -102,7 +115,7 @@ lemma:
 # add: check that GOAL2 + HELPERS + SAFETY is exactly what Tamarin loads
 # add: without flags, and LIVENESS what it adds with -D=LIVENESS.
 check-count:
-	@diff <(echo $(GOAL2) $(GOAL2_NO_TRACE) $(HELPERS) $(SAFETY) | tr ' ' '\n' | sort) <(../list_lemmas.sh $(THEORY) lemmasupd.spthy | sort) && echo "Makefile lists match the theory (no flags)"
+	@diff <(echo $(GOAL2) $(WITNESS) $(GOAL2_NO_TRACE) $(HELPERS) $(SAFETY) | tr ' ' '\n' | sort) <(../list_lemmas.sh $(THEORY) lemmasupd.spthy | sort) && echo "Makefile lists match the theory (no flags)"
 	@TAMARIN=$(TAMARIN) ../check_lemmas.sh $(THEORY) $(THEORY) lemmasupd.spthy
 	@FLAG=LIVENESS TAMARIN=$(TAMARIN) ../check_lemmas.sh $(THEORY) $(THEORY) lemmasupd.spthy
 
