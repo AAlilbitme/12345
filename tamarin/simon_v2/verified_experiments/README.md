@@ -126,8 +126,8 @@ the `OPEN5` group):
 | Witnesses (`witness`) | 5/5 found: `One_Update_Witness` (15 steps), `One_Add_Witness` (21), `Two_Channel_Update_Witness` (30), `Forward_Fulfil_Witness` (55), `Settle_Back_Witness` (97, 17 min) |
 | Helpers (`helpers`) | 5/5 verified |
 | Safety (`safety`) | 46/46 verified |
-| Liveness (`liveness`, `-D=LIVENESS`) | 13/14 verified, `Claim_Gap_Witness` falsified as expected; `Liveness_Refund_Witness` out of memory at 6 GB (rerun with 12 GB in progress) |
-| Open (`open5`) | 6 lemmas, see below |
+| Liveness (`liveness`, `-D=LIVENESS`) | 13/13 verified, `Claim_Gap_Witness` falsified as expected |
+| Open (`open5`, `open`) | 6 + 2 lemmas, see below |
 
 Heuristic `S` instead of the custom tactics proves `state_update`,
 `Funds_Locked_Before_Update`, `Invoice_Signature_Origin`,
@@ -144,6 +144,9 @@ Open in this folder (all verified in folder 2):
   `Sender_Pays_Invoice_Plus_Fees`: time out (20 min), with the custom tactics
   and with `S`. Tamarin reports no open message chains; the search is larger
   because every update is now a message.
+- `Liveness_Refund_Witness` (`make open`, `-D=LIVENESS`): out of memory at
+  6 GB (20 min) and 12 GB (29 min). `Liveness_Collect_Witness` stays open as
+  in folder 2.
 - `Update_Requires_Negotiation` is **false as stated when A's key is
   compromised**. The attack, by hand:
   1. The attacker re-signs A's update to n1 with its own commitment h(x), so B
@@ -159,6 +162,7 @@ Open in this folder (all verified in folder 2):
     make                 # goal2 + witness + helpers + safety
     make liveness
     make open5 LIMIT=3600 MEM=12G
+    make open            # the two liveness witnesses
 
 ## 3_deadline_theorem/  (core models, standalone)
 | File | What |

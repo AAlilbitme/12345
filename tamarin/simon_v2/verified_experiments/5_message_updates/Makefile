@@ -70,8 +70,7 @@ LIVENESS = Redeem_Refund_Exclusive Settle_From_Redeem Fail_From_Refund \
            Payment_Atomicity_Under_Liveness Timeout_Race_Blocked \
            Forwarder_Claims_In_Time Forwarder_Refunds_In_Time \
            Intermediary_Recovers_Funds \
-           Forwarder_Claims_In_Time_Committed Intermediary_Never_Loses_Committed \
-           Liveness_Refund_Witness
+           Forwarder_Claims_In_Time_Committed Intermediary_Never_Loses_Committed
 # add: OPEN in this folder (message-based update): these do not finish within
 # add: 20-70 min and 6-7 GB (TIMEOUT or OUT_OF_MEMORY); the same lemmas are
 # add: verified in folder 2. `make open5` runs them. Update_Requires_Negotiation
@@ -82,7 +81,9 @@ OPEN5 = Hand_Payment Update_Without_Negotiation_Witness \
 
 # add: OPEN: exists-trace witness that times out (30 min, two variants); not
 # add: part of `make liveness`. Try it with: make open LIMIT=7200
-LIVENESS_OPEN = Liveness_Collect_Witness
+LIVENESS_OPEN = Liveness_Collect_Witness Liveness_Refund_Witness
+# add: Liveness_Refund_Witness is verified in folder 2; here it runs out of
+# add: memory (6 GB after 20 min, 12 GB after 29 min).
 # add: exists-trace lemmas that must be FALSIFIED (the trace must not exist).
 LIVENESS_NO_TRACE = Claim_Gap_Witness
 
