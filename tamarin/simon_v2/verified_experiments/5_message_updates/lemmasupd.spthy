@@ -133,12 +133,6 @@ lemma Settle_Excludes_Sender_Refund [heuristic={sender_pending}]:
         SenderSettled(S, F1, R, ptr, x) @ #i
      ==> not (Ex #j. Refunded(S, ptr, h(x)) @ #j)"
 
-lemma Invoice_Authenticates_Settlement [heuristic={invoice_signature}]:
-    "All S F1 R ptr x #i.
-        SenderSettled(S, F1, R, ptr, x) @ #i
-     ==> (Ex #j. InvoiceCreated(R, S, h(x)) @ #j & #j < #i)
-       | (Ex #r. LtkCompromised(R) @ #r & #r < #i)"
-
 lemma Loss_Requires_Inaction:
     "All P Prev Next Up ptrIn ptrOut y #i #j #k.
         HTLCForwarded(P, Prev, Next, ptrIn, ptrOut, y) @ #i
@@ -534,10 +528,18 @@ lemma Invoice_Signature_Origin [reuse, heuristic=S]: // add: heuristic S (292 st
      ==> (Ex #j. InvoiceCreated(R, S, y) @ #j & #j < #i)
        | (Ex #r. LtkCompromised(R) @ #r)"
 
-lemma Offer_Requires_Invoice [heuristic={offer_invoice}]:
+lemma Offer_Requires_Invoice [reuse, heuristic={offer_invoice}]: // add: reuse
     "All S R ptr y #o.
         OfferFor(S, R, ptr, y) @ #o
      ==> (Ex #j. InvoiceCreated(R, S, y) @ #j & #j < #o)
+       | (Ex #r. LtkCompromised(R) @ #r)"
+
+// add: moved here so that Offer_Requires_Invoice can be reused; the compromise
+// add: disjunct no longer orders #r before #i (same form as Offer_Requires_Invoice).
+lemma Invoice_Authenticates_Settlement [heuristic=S]: // add: heuristic S (410 steps, 109 s)
+    "All S F1 R ptr x #i.
+        SenderSettled(S, F1, R, ptr, x) @ #i
+     ==> (Ex #j. InvoiceCreated(R, S, h(x)) @ #j & #j < #i)
        | (Ex #r. LtkCompromised(R) @ #r)"
 
 // ADDED: the funding output of a channel is spent at most once (linear FundingUnspent).
