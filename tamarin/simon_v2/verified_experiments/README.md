@@ -123,7 +123,7 @@ the `OPEN5` group):
 | Group (`make` target) | Result |
 |---|---|
 | Goal 2 (`goal2`) | 9/9 verified, `Commit_After_Close_Witness` falsified as expected |
-| Witnesses (`witness`) | 5/5 found: `One_Update_Witness` (15 steps), `One_Add_Witness` (21), `Two_Channel_Update_Witness` (30), `Forward_Fulfil_Witness` (55), `Settle_Back_Witness` (97, 17 min) |
+| Witnesses (`witness`) | 5/5 found: `One_Update_Witness` (15 steps), `One_Add_Witness` (21), `Two_Channel_Update_Witness` (30), `Forward_Fulfil_Witness` (55), `Settle_Back_Witness` (97, 13 min) |
 | Helpers (`helpers`) | 5/5 verified |
 | Safety (`safety`) | 46/46 verified |
 | Liveness (`liveness`, `-D=LIVENESS`) | 13/13 verified, `Claim_Gap_Witness` falsified as expected |
