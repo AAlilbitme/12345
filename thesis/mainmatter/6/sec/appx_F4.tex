@@ -1,0 +1,26 @@
+% !TEX root = ../../../thesis.tex
+% CONFIDENTIAL: unpublished work. Converted from paper/clean/sections/appx_F4.tex
+% Listings moved out of the main text by the fit pass (F4).
+\subsection{Lemma Groups}\label{ln:lst:groups}
+
+Table~\ref{ln:tab:groups} sorts all lemmas of \code{lightning.spthy} into the groups of
+Section~\ref{ln:sec:properties}, one per stage of a payment that they constrain;
+Appendix~\ref{ln:app:catalogue} follows the same groups and catalogues every lemma. The lemmas of
+Section~\ref{ln:sec:properties} to Section~\ref{ln:sec:wormhole} that are stated there in prose are printed
+verbatim in the catalogue: Lemma~\ref{ln:lem:atomicity} in Appendix~\ref{ln:app:atomicity},
+Lemmas~\ref{ln:lem:intermediary} and~\ref{ln:lem:intermediary-strong}, \code{Timeout_Race_Blocked}
+and \code{Necessity_IMC_Honest_Intermediary_Loses} in Appendix~\ref{ln:app:safety},
+Lemma~\ref{ln:lem:causality} in Appendix~\ref{ln:app:lock} and Lemma~\ref{ln:lem:fee} in
+Appendix~\ref{ln:app:fees}; Lemma~\ref{ln:lem:skip} is printed in Appendix~\ref{ln:lst:skipped}.
+
+
+\subsection{Skips Require Compromise}\label{ln:lst:skipped}
+
+The statement of Lemma~\ref{ln:lem:skip} (Section~\ref{ln:sec:wormhole}), group 7: every application of
+\code{AttackerSkip}, which records \code{Skipped}, happens after some party's long-term key was
+compromised. It is proved by \texttt{make verify} and re-proved without the liveness
+restrictions by \texttt{make general}.
+\begin{spthy}
+lemma Skipped_Requires_Compromise [reuse]:
+  "All p x #i. Skipped(p, x) @ #i ==> Ex P #c. LtkCompromised(P) @ #c & #c < #i"
+\end{spthy}

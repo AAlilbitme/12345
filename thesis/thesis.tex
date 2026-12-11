@@ -44,7 +44,7 @@
 }
 
 % Chapter 6 (Lightning Network paper): names, inline code, theorems, listings
-\usetikzlibrary{calc,fit,backgrounds,shapes.geometric}
+\usetikzlibrary{calc,fit,backgrounds}
 \usepackage{multirow}
 \usepackage{array}
 \usepackage{xcolor}
@@ -151,13 +151,18 @@
 
 \mainmatter{}
 
-
-%\include{mainmatter/1/introduction}
-%\include{mainmatter/2/background}
+% Chapter order after the restructuring of 27 Oct 2026 (advisors' feedback).
+% The old order is in backup-before-restructure-2026-10-27/thesis.tex.
+% Folder numbers no longer match chapter numbers:
+%   Ch.1 1/introduction     Ch.2 2/background (was 2/tamarin)
+%   Ch.3 3/keymgmt (merges 3/itasec and 5/nordsec)
+%   Ch.4 4/csr              Ch.5 6/payment     Ch.6 7/conclusion
+\include{mainmatter/1/introduction}
+\include{mainmatter/2/background}
 \include{mainmatter/3/keymgmt}
 \include{mainmatter/4/csr}
 \include{mainmatter/6/payment}
-%\include{mainmatter/7/conclusion}
+\include{mainmatter/7/conclusion}
 
 \appendix
 \include{appendix/A/appA}
