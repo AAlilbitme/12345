@@ -1,0 +1,532 @@
+% !TEX root = ../../thesis.tex
+% Chapter 2. Background.
+% Restructured on 27 Oct 2026 following the advisors' feedback ("Background
+% with subsections", "merge background in a single chapter if it is shared
+% among papers"). The old version of this chapter is mainmatter/2/tamarin.tex.
+% Sections 2.1 to 2.4 come from tamarin.tex. Sections 2.5 and 2.6 are the
+% background shared by the ITASEC and NordSec papers, moved here from
+% mainmatter/3/itasec.tex (Sec. 3.2 and 3.3) and mainmatter/5/nordsec.tex
+% (Sec. 5.2.2).
+% Text marked % NEW is new connecting text. All other text is taken from the
+% papers with small changes. The source of each part is given in a comment.
+
+\chapter{Background: Symbolic Verification and Key Management}\label{ch:background}
+
+% NEW
+This chapter gives the background that is shared by the rest of the thesis.
+All our results are obtained with the Tamarin prover~\citep{meier2013tamarin,basin2022tamarin}, so most of the chapter introduces the parts of Tamarin that we use.
+We first describe the symbolic model, the adversary, and how protocols and security properties are specified (Section~\ref{sec:bg:tamarin}).
+We then explain how Tamarin searches for a proof, why the search may not terminate, and the techniques we use to help it (Section~\ref{sec:tamarin:termination}).
+This part is central to the thesis.
+In Chapters~\ref{ch:keymgmt} and~\ref{ch:payment}, most of the effort goes into helping Tamarin terminate.
+Section~\ref{sec:bg:tools} briefly places Tamarin among other verification tools.
+
+The last two sections introduce the application domain of Chapter~\ref{ch:keymgmt}: key management APIs and the attacks on them (Section~\ref{sec:bg:pkcs11}), and the model of key management policies that we verify (Section~\ref{sec:bg:policies}).
+The background that is specific to a single chapter, such as the Noise framework in Chapter~\ref{ch:csr} or payment channels in Chapter~\ref{ch:payment}, is given in that chapter.
+
+\section{Symbolic Verification with Tamarin}\label{sec:bg:tamarin}
+
+% NEW
+This section introduces the symbolic model, how protocols and properties are specified in Tamarin, and how Tamarin executes them against the adversary.
+
+\subsection{The Symbolic Model}\label{sec:tamarin:model}
+
+% From ITASEC Sec. 2.2 and NordSec Sec. 2.1.
+Tamarin is a protocol verification tool in the symbolic model.
+It has been used to successfully analyze many modern security protocols, such as TLS~1.3~\citep{cremers2017tls}.
+Attackers and protocols are specified as multiset rewriting rules, and security properties are written in a temporal first-order logic.
+Given a protocol specification and a list of security properties, Tamarin can try to prove such properties automatically, with the help of some proof-search heuristics, or interactively, with help from the human analyst.
+
+% NEW, last sentence from CSR Sec. II.A.
+In the symbolic model, messages are terms and cryptographic primitives are function symbols.
+Their behavior is described by an equational theory.
+For example, decrypting $\mathsf{senc}(m,k)$ with the key $k$ gives back $m$.
+Cryptography is assumed to be perfect: the adversary can only decrypt a ciphertext if they know the key.
+Both honest participants and the adversary are represented within the same formal framework.
+
+\subsection{Protocol Specification}\label{sec:tamarin:spec}
+
+% From ITASEC Sec. 2.2 and CSR Sec. II.A.
+Protocols in Tamarin are specified as multiset rewriting systems, through rules of the form
+\begin{lstlisting}[style=tamarin]
+rule RuleName:
+  [ p1, ..., pm ] --[ a1, ..., ak ]-> [ c1, ..., cn ]
+\end{lstlisting}
+where \texttt{RuleName} is the name of the rule, $p_1,\ldots,p_m$ are premise facts, $a_1,\ldots,a_k$ are action facts, and $c_1,\ldots,c_n$ are conclusion facts.
+The left-hand side contains premise facts that must be present for the rule to apply.
+The right-hand side introduces conclusion facts that describe the updated protocol state.
+The middle part contains action facts, which are recorded in the execution trace and later referenced in security properties.
+
+\paragraph{Facts.}\label{sec:tamarin:facts}
+
+Facts represent protocol state, knowledge, or events.
+Each fact is either ordinary or special.
+Ordinary facts are in the form $\mathsf{F}(t_1,\ldots,t_n)$ with $t_1,\ldots,t_n$ terms that symbolically represent data, messages, and functions.
+An example of an ordinary fact is \texttt{Trusted(k)}, with the intuitive meaning that key \texttt{k} is trusted.
+Special facts have instead a particular semantics.
+For instance, \texttt{In(m)} and \texttt{Out(m)} are used to denote the action of receiving and sending a message \texttt{m}.
+\texttt{Fr(n)} is used to model the generation of a fresh name \texttt{n} unknown to the attacker.
+
+Facts in Tamarin are either linear or persistent.
+Linear facts are consumed when a rule that references them is executed, thereby modeling evolving state.
+Persistent facts, denoted by a leading exclamation mark, are not consumed and remain available indefinitely once introduced.
+An example is \texttt{!Pk(A,pkA)}, which links the public key \texttt{pkA} to principal \texttt{A}.
+
+\paragraph{An Example Rule.}\label{sec:tamarin:example}
+
+% NEW. Example taken from the ITASEC model Simple2.spthy.
+As an example, the following rule is taken from the model of Section~\ref{sec:kmp:manual}.
+It creates a fresh key \texttt{k} of type $K_1$:
+\begin{lstlisting}[style=tamarin]
+rule CreateKey_K1:
+  [ Fr(k) ]
+--[ CreateKey_K1(k) ]->
+  [ !K1(k) ]
+\end{lstlisting}
+The premise \texttt{Fr(k)} generates the fresh key.
+The action \texttt{CreateKey\_K1(k)} records the creation in the trace.
+The persistent fact \texttt{!K1(k)} stores the key, so that other rules can use it any number of times.
+
+\subsection{Execution Semantics and Adversary Model}\label{sec:tamarin:semantics}
+
+\paragraph{Execution Semantics.}
+
+% From ITASEC Sec. 2.2 and CSR Sec. II.A.
+The execution of a protocol in Tamarin starts from the initial state, i.e., the empty multiset of facts.
+Transitions happen as specified by the set of rewriting rules plus some built-in rules modeling the standard Dolev-Yao attacker~\citep{dolev1983security}.
+A rule is enabled when all its premise facts $p_1,\ldots,p_m$ belong to the current state.
+Variables appearing inside facts are instantiated upon matching with facts from the state.
+When an enabled rule is fired the following happens:
+(i) the premise facts are removed from the state, unless they are persistent;
+(ii) action facts become part of the execution trace and will be used to express properties in lemmas; and
+(iii) conclusion facts are added to the state.
+
+\paragraph{The Dolev-Yao Adversary.}\label{sec:tamarin:adversary}
+
+% From CSR Sec. II.A.
+The adversary is modeled using Tamarin's built-in Dolev-Yao intruder.
+The intruder has full control over the communication channel.
+It can intercept and modify messages, and can derive new messages according to the specified equational theory of the employed cryptographic primitives.
+Every message sent with \texttt{Out} becomes known to the adversary.
+Every message received with \texttt{In} may come from the adversary.
+
+\paragraph{Compromise.}\label{sec:tamarin:compromise}
+
+% NEW
+Compromise of secrets is not part of the Dolev-Yao model.
+When we want to study it, we add explicit rules that reveal a secret to the adversary.
+For example, Section~\ref{sec:kmp:manual} uses \texttt{LeakKey} rules for keys, and Chapter~\ref{ch:csr} uses reveal rules for long-term and ephemeral secrets, with actions such as \texttt{RevealLtk} and \texttt{RevealEph}.
+Each such rule records an action in the trace.
+In this way, a security property can state exactly which compromises it tolerates.
+
+\subsection{Security Properties}\label{sec:tamarin:properties}
+
+% From ITASEC Sec. 2.2 and CSR Sec. II.A.
+Security properties are modeled as first-order temporal formulas on action facts.
+These formulas quantify over timepoints in the trace and allow reasoning about ordering and causality of events.
+For example, suppose to have an action fact \texttt{Encrypt(m,k)} with the intuitive meaning that \texttt{m} has been encrypted with key \texttt{k}.
+The formula
+\begin{lstlisting}[style=tamarin]
+Ex m k #i. Encrypt(m,k) @ #i
+\end{lstlisting}
+states that, for some \texttt{m} and \texttt{k}, there exists a point in time \texttt{\#i} where \texttt{Encrypt(m,k)} happened.
+
+\paragraph{Lemmas and Sanity Checks.}
+
+% NEW
+Properties are stated as lemmas.
+By default, a lemma must hold on all traces.
+This is used for security properties such as secrecy and authentication.
+A lemma marked \texttt{exists-trace} must hold on at least one trace.
+This is used for sanity lemmas, which check that the model can actually run as expected.
+A model where nothing can happen trivially satisfies every security property, so sanity lemmas are an important check.
+
+\paragraph{Secrecy.}
+
+% NEW. Example taken from the ITASEC model.
+Secrecy is expressed with the special fact \texttt{K(m)}, which means that the adversary knows \texttt{m}.
+For example, the following lemma states that a key of type $K_1$ can only become known to the adversary if it was leaked before:
+\begin{lstlisting}[style=tamarin]
+lemma SecrecyK1:
+"
+  All k #i #j.
+    CreateKey_K1(k)@i &
+    K(k)@j
+  ==>
+    Ex #w . LeakKey_K1(k)@w & w < j
+"
+\end{lstlisting}
+
+\paragraph{Proofs and Counterexamples.}
+
+% From CSR Sec. II.A and NordSec Sec. 2.1.
+Given a specification and a set of lemmas, Tamarin attempts to automatically prove the stated properties.
+If a property does not hold, the tool produces a counterexample trace illustrating an attack.
+This trace-based reasoning provides strong assurance that the verified properties hold for all possible executions within the symbolic model.
+Tamarin either proves a property, produces a counterexample trace, or may fail to terminate.
+
+\subsection{Restrictions}\label{sec:tamarin:restrictions}
+
+% NEW, based on the restriction paragraphs of the NordSec and Lightning papers.
+A restriction is a formula of the same kind as a lemma, but Tamarin does not prove it.
+Instead, Tamarin only considers the traces that satisfy every restriction.
+A restriction is written as follows:
+\begin{lstlisting}[style=tamarin]
+restriction Equality:
+  "All x y #i. Eq(x,y) @ #i ==> x = y"
+\end{lstlisting}
+A rule cannot fail in Tamarin: if its premises are present, it can fire.
+Restrictions are therefore the standard way to express checks.
+For example, a rule that verifies a signature records the action \texttt{Eq(verify(sig,m,pk),true)}, and the restriction \texttt{Equality} keeps only the traces in which the check succeeds.
+
+We use restrictions for three purposes in this thesis.
+\begin{itemize}
+  \item \textbf{Checks}, as above. In Chapter~\ref{ch:keymgmt}, the restriction \texttt{NonData} forbids the wrap and unwrap operations on data (Section~\ref{sec:kmp:encoding}).
+  \item \textbf{Structural properties} of the modeled system, such as ``a channel is opened at most once'' or ``an HTLC is resolved at most once'' in Chapter~\ref{ch:payment}.
+  \item \textbf{Assumptions about the environment}, such as the liveness restrictions of Chapter~\ref{ch:payment}, which state that an honest party acts in time.
+\end{itemize}
+Restrictions must be used with care.
+% From the Lightning chapter, Sec. 5.3.
+As restrictions, they remove every trace that violates them, including traces in which an honest party could not have acted in time; our results say nothing about such traces.
+% NEW
+A wrong restriction can also remove every trace, and then every lemma holds trivially.
+For this reason we always check with sanity lemmas (Section~\ref{sec:tamarin:properties}) that the intended behaviors remain possible under all restrictions.
+When a restriction is an important assumption, we can also check that it is necessary: we remove it with a flag and let Tamarin find the attack that it prevents. Chapter~\ref{ch:payment} does this for its liveness restrictions.
+
+\subsection{Configurations}\label{sec:tamarin:flags}
+
+% NEW
+A Tamarin theory can contain several variants of a model.
+Parts of the theory are enclosed in \texttt{\#ifdef}~\textit{FLAG} \ldots{} \texttt{\#else} \ldots{} \texttt{\#endif}, and the flag is set on the command line with \texttt{-D=}\textit{FLAG}.
+We use flags to enable or disable assumptions.
+In Chapter~\ref{ch:payment}, for instance, each liveness restriction can be removed with a flag, so that its necessity can be checked on exactly the same model.
+Because every result depends on the configuration, we always state the flags with which a lemma was proved.
+
+\subsection{Built-in Theories}\label{sec:tamarin:builtins}
+
+% NEW
+Tamarin provides built-in equational theories for common cryptographic primitives.
+In this thesis we use the following ones:
+\begin{itemize}
+  \item \texttt{symmetric-encryption}, for encryption, decryption, wrap and unwrap (Chapter~\ref{ch:keymgmt});
+  \item \texttt{diffie-hellman}, \texttt{symmetric-encryption} and \texttt{hashing}, for the provisioning protocol (Chapter~\ref{ch:csr});
+  \item \texttt{signing}, \texttt{hashing} and \texttt{natural-numbers}, for the Lightning Network model (Chapter~\ref{ch:payment}).
+\end{itemize}
+
+\section{Proof Search and Non-Termination}\label{sec:tamarin:termination}
+
+% NEW
+The problem of security protocol verification is undecidable in general.
+For this reason, Tamarin may fail to terminate.
+In practice this happens often, and it is the main difficulty we faced in this thesis.
+In this section we first describe how Tamarin searches for a proof, and then the techniques we use to help it: source lemmas, helper invariants, induction, and proof-search heuristics.
+
+\subsection{Backward Search}\label{sec:tamarin:search}
+
+% NEW
+To prove an all-traces lemma, Tamarin looks for a counterexample.
+It negates the formula and tries to build a trace that satisfies the negation.
+It does so backwards, starting from the actions that the negated formula requires.
+For each required action, it asks which rule could have produced it, and adds an instance of that rule to a partial trace.
+The premises of that rule then become new \emph{goals}: each premise must be produced by some earlier rule, and each message received with \texttt{In} must be derivable by the adversary.
+Every way of solving a goal is a separate case, so the search is a tree of cases.
+
+A case is closed when it becomes contradictory, for example because two time points would have to be ordered in both directions, or a fresh value would have to be created twice.
+If every case is closed, no counterexample exists and the lemma is proved.
+If a case is completed without contradiction, it describes a concrete trace, and Tamarin reports it as an attack.
+An exists-trace lemma is handled in the same way, without the negation: a completed case is the witness trace that the lemma asks for.
+
+Before the search starts, Tamarin precomputes for every fact the rules that may have produced it.
+These are called \emph{sources}.
+The search may not terminate for two reasons.
+First, a goal may have infinitely many solutions, for example when a state is produced by a rule that consumes an earlier state of the same kind.
+Second, some sources may be imprecise, as described next.
+Both problems appear in this thesis, and the following subsections describe how we address them.
+
+\subsection{Partial Deconstructions and Source Lemmas}\label{sec:tamarin:sources}
+
+% From ITASEC Sec. 3 and NordSec Sec. 4.1.
+Rules that consume ciphertexts, namely decrypt and unwrap, require Tamarin to reason backwards about the possible origin of the recovered term.
+Without additional guidance, these origins may remain ambiguous, resulting in partial deconstructions and non-terminating proof search.
+When partial deconstructions happen in a given model, it is necessary to provide a lemma that disambiguates the source of the problematic facts.
+This is called a source lemma.
+
+One difficulty in coming up with a working source lemma is that Tamarin attempts to prove it using (a limited form of) induction, rather than relying on its default backward search algorithm.
+Consequently, it is crucial to cover all the problematic cases in a single lemma, so that the inductive hypothesis of the source lemma is strong enough for Tamarin to complete the proof.
+Tamarin can also generate source lemmas automatically~\citep{cortier2022sources}.
+In our experiments, however, this automatic generation diverged on policies containing both wrap and unwrap.
+
+% From NordSec Sec. 4.1.
+The following source lemma is used in Section~\ref{sec:kmp:sources}:
+\begin{lstlisting}[style=tamarin]
+lemma SourcesDU [sources]:
+ "(All m k K0 #j. Decrypt(m,k,K0) @ #j ==>
+     (Ex K1 #i. CreateKey(m,K1) @ #i & #i < #j)
+   | (Ex #i. !KU(m) @ #i & #i < #j))
+  &
+  (All m k K1 K2 #j. Unwrap(m,k,K1,K2) @ #j ==>
+     (Ex K1 #i. CreateKey(m,K1) @ #i & #i < #j)
+   | (Ex #i. !KU(m) @ #i & #i < #j))"
+\end{lstlisting}
+It over-approximates the possible origins of values recovered by decrypt and unwrap.
+Such a value must either have been generated internally as a key or have been known to the adversary beforehand.
+The \texttt{[sources]} annotation makes this invariant available during Tamarin's source precomputation.
+Here, \texttt{K(m)} denotes that the adversary can derive the term \texttt{m}, whereas \texttt{!KU(m)} is Tamarin's internal persistent attacker-knowledge fact used during proof search.
+We use \texttt{!KU} in this auxiliary lemma because replacing it with the user-facing \texttt{K} causes proof search to diverge; final secrecy properties still use \texttt{K}.
+
+Importantly, source lemmas are not assumptions.
+They remain proof obligations.
+We accept subsequent secrecy or integrity results only when the source lemma has itself been successfully proved by Tamarin.
+
+\subsection{Helper Invariants}\label{sec:tamarin:helpers}
+
+% NEW, based on NordSec Sec. 4.4.
+A source lemma is sometimes not enough.
+Some properties need a stronger invariant about the whole model.
+We call these helper invariants.
+A helper invariant is a lemma marked \texttt{[reuse]}.
+Once it is proved, Tamarin can use it in the proofs of the following lemmas.
+In Section~\ref{sec:kmp:parametric}, helper invariants constrain which keys can be imported by unwrap and which keys can be disclosed.
+Their precision is essential for automation: weakening them causes the analysis to diverge.
+Like source lemmas, helper invariants are proved by Tamarin and are not assumptions.
+
+% NEW
+The position of a helper invariant in the theory matters.
+A lemma marked \texttt{[reuse]} is available in the proofs of all the lemmas that follow it, and only of those.
+A reused lemma that is true can still make other proofs slower, because it adds new cases to consider.
+We therefore place helper invariants just before the lemmas that need them.
+
+\subsection{Induction}\label{sec:tamarin:induction}
+
+% NEW
+Some protocols contain loops.
+For example, a state can be updated again and again.
+In these cases backward search can run forever, because each step leads to an earlier step of the same kind.
+Tamarin supports proofs by induction over the length of the trace.
+A lemma is proved by induction when it is marked \texttt{[use\_induction]}.
+We use this technique in Chapter~\ref{ch:payment}.
+
+\subsection{Heuristics and Tactics}\label{sec:tamarin:heuristics}
+
+% NEW
+At every step of the backward search, Tamarin must choose which open goal to solve next.
+This choice does not change the result, but it can decide whether the search terminates.
+Tamarin makes the choice with a \emph{heuristic}, which ranks the open goals.
+The default heuristic, \texttt{s} (``smart''), prefers goals that are cheap to solve and delays goals that are known to cause loops.
+The heuristic \texttt{S} is similar, but does not delay these loop goals.
+A heuristic is selected for the whole theory with the command-line option \texttt{-{}-heuristic}, or for a single lemma with the annotation \texttt{[heuristic=S]}.
+
+When no built-in heuristic works, the user can write a \emph{tactic}.
+A tactic lists regular expressions over goals: the goals that match the \texttt{prio} expressions are solved first, and those that match the \texttt{deprio} expressions last.
+For example:
+\begin{lstlisting}[style=tamarin]
+tactic: keys_first
+presort: s
+prio:
+  regex "Key\("
+deprio:
+  regex "KU\("
+\end{lstlisting}
+This tactic solves the goals about \texttt{Key} facts first and the goals about adversary knowledge last, and orders everything else as the default heuristic does.
+A lemma uses it with the annotation \texttt{[heuristic=\{keys\_first\}]}.
+In Chapter~\ref{ch:keymgmt}, the two-key analysis combines the generated invariants with heuristics that prioritize \texttt{Key} goals, and falls back to \texttt{S} for the cases that do not converge otherwise (Section~\ref{sec:kmp:twokeys}).
+In Chapter~\ref{ch:payment}, the bypass lemmas are proved with a tactic, \texttt{lemmas\_first}, that solves case distinctions and action goals first and the premises of rules last.
+
+The right goal order depends on the property.
+A tactic that makes one lemma terminate can make another one diverge, because it delays exactly the goals that the other proof needs.
+We therefore choose heuristics per lemma, not per theory.
+
+\subsection{Sanity Lemmas Need Help Too}\label{sec:tamarin:sanity}
+
+% NEW
+Sanity lemmas are exists-trace lemmas, and their search can diverge as well.
+A naive sanity lemma asks for a trace with some property, and Tamarin may explore longer and longer traces with more parties, more sessions or more state updates.
+One remedy is to \emph{pin} the intended trace: the lemma names every important event of the trace and states that no other event of the same kind occurs.
+This removes the alternatives from the search.
+A pinned sanity lemma is weaker than a general one, since it shows one particular trace, but this is all a sanity check needs.
+
+\subsection{Wellformedness Checks}\label{sec:tamarin:wellformed}
+
+% NEW, last part from CSR Sec. IV.E.
+Before any proof, Tamarin checks that the theory is well formed.
+For example, it checks that every variable of a rule's conclusion is bound by its premises, and that the action facts used in lemmas are produced by some rule.
+One of these checks, the derivation check, verifies that every message a rule receives can actually be built by the adversary.
+On large models this check can time out.
+With the default timeout, Tamarin then reports that the derivation check timed out; with no timeout (\texttt{-{}-derivcheck-timeout=0}), all wellformedness checks of the provisioning models pass (Section~\ref{sec:csr:models}).
+A wellformedness warning should not be ignored, since it often points to a modeling mistake.
+
+\section{Other Tools and Approaches}\label{sec:bg:tools}
+
+% NEW, first paragraph based on the Lightning chapter, Sec. 5.1.
+Tamarin is one of several tools for the symbolic model.
+ProVerif~\citep{blanchet2001,blanchet2016proverif} represents protocols as processes in the applied pi calculus and over-approximates their behavior with Horn clauses.
+It is very efficient, but its abstraction can lose precision on state that changes over time, such as the attributes of a key or the current state of a channel.
+Strand spaces~\citep{thayer1998strand} describe the possible executions of a protocol as graphs of events, and the CPSA tool~\citep{cpsa2009,liskov2016cpsa} enumerates their shapes; \citet{focardi2021strands} used it for key management APIs, and their policy model was later mechanized in Rocq~\citep{busi2025strandsrocq}.
+Computational tools such as \textsc{CryptoVerif}~\citep{blanchet2006}, \textsc{EasyCrypt}~\citep{barthe2011}, \textsc{Squirrel}~\citep{baelde2021} and \textsc{CryptoVampire}~\citep{jeanteur2024} give stronger guarantees, since they do not assume perfect cryptography, but they need much more manual effort.
+
+% NEW
+We chose Tamarin for three reasons.
+First, its multiset rewriting rules model mutable state directly: a linear fact is consumed when the state changes, which fits the key attributes of Chapter~\ref{ch:keymgmt} and the channel states of Chapter~\ref{ch:payment}.
+Second, it handles an unbounded number of sessions and parties, so our results are not limited to a fixed scenario.
+Third, it can be guided: when the automatic search fails, source lemmas, helper invariants and tactics let us complete the proof, and every helper is checked by the tool itself.
+
+\section{Key Management APIs and Their Attacks}\label{sec:bg:pkcs11}
+
+% NEW
+We now turn to the application domain of Chapter~\ref{ch:keymgmt}.
+Keys are often kept inside a trusted device, and applications use them only through an API.
+This section describes the most widely used such API, PKCS\#11, and the classic attacks on it.
+
+% From ITASEC Sec. 1.
+Key management often represents the Achilles heel of cryptographic systems.
+To ensure their security, cryptographic keys must be stored in tamper-resistant hardware such as Hardware Security Modules (HSMs) or in keystores protected by passwords or by additional cryptographic keys.
+However, keys must also be shared securely to remain operationally useful.
+This is clearly true for symmetric keys, but asymmetric private keys may also need to be shared, such as when using HSMs in the government and financial sectors.
+These keys often require replication to ensure resilience against attacks and to address performance concerns.
+To handle key sharing properly, it is essential to provide primitives for securely exporting and importing keys.
+These mechanisms are known as wrap and unwrap operations, which involve exporting and importing a key that is encrypted (or wrapped) under another key.
+
+\subsection{The PKCS\#11 Standard}
+
+% From ITASEC Sec. 2.1.
+Public Key Cryptography Standard \#11 (PKCS\#11) was proposed by RSA in 1995 with the goal of providing a standardized API called Cryptoki to be used by HSMs, cryptographic tokens, and smart cards for cryptographic and key management functions.
+OASIS took over the standard from RSA in 2012 and continued the development of PKCS\#11 releasing version~3.1 in 2023.
+The standard mandates that all the cryptographic operations must be performed inside the device, thus cryptographic keys are protected and never exposed in the clear to external applications.
+
+After establishing a session, an application may access objects using their handles.
+Objects are keys or certificates equipped with boolean attributes that can be set or unset to specify object's properties and roles.
+Handles are just pointers to the objects, and do not disclose any information about them.
+As all the cryptographic functions use key handles to refer to keys their value is never exposed outside the device.
+New objects are created using a key generation command or by unwrapping an encrypted blob (see below).
+Upon creation, a fresh handle is associated to the new object.
+Cryptographic operations include encryption and decryption of data, which require the use of keys with attributes \texttt{encrypt} and \texttt{decrypt} (respectively).
+Furthermore, it is possible to export and import keys in the device under so called wrapping keys with the \texttt{wrap} and \texttt{unwrap} attributes.
+The \texttt{wrap} attribute is used to encrypt and export a key.
+Dually, we use the \texttt{unwrap} attribute to import keys.
+It takes an encrypted key, decrypts it, imports it in the device as a new object, and returns a fresh handle for it.
+
+\subsection{API-Level Attacks}
+
+% From ITASEC Sec. 1.
+Despite its apparent simplicity, the wrap/unwrap operations have led to various vulnerabilities and attacks on real devices.
+These issues sometimes stem from flawed key management practices, while in other cases, they arise due to overly permissive APIs that fail to enforce strict policies governing the intended use of specific key classes.
+For example, the vulnerabilities in the PKCS\#11 standard API have been extensively documented in research, including \citet{bortolozzo2010attacking,centenaro2009pin,clulow2003thesis,dax2019wrap,kunnemann2015backward,stanleyoakes2017pkcs}.
+
+% From ITASEC Sec. 2.1.
+In 2003, \citet{clulow2003security} observed the first known API-level attack to PKCS\#11.
+The attack is called \emph{wrap-then-decrypt} and goes as follows.
+Assume the attacker wants to discover a target sensitive key $k_1$, and that they know a key $k_2$ with attributes \texttt{wrap} and \texttt{decrypt} set.
+The attacker also has two handles: handle $h_1$ associated to key $k_1$, and $h_2$ associated to key $k_2$.
+The attacker first wraps key $k_1$ under key $k_2$ obtaining ciphertext $c$ (using the two handles), then decrypts the ciphertext $c$ using key $k_2$ (through its handle $h_2$), leaking the sensitive key $k_1$ in the clear (see Figure~\ref{fig:bg:wtd}).
+The attack is possible since the device cannot distinguish between keys and plaintexts, and given that the operations wrap and decrypt are allowed by the \texttt{wrap} and \texttt{decrypt} attributes set on $h_2$.
+
+\begin{figure}[htbp]
+  \centering
+  \begin{tabular}{lcl}
+    $\mathsf{Wrap}(h_1,h_2)$ & $\rightarrow$ & $c$\\
+    $\mathsf{Decrypt}(c,h_2)$ & $\rightarrow$ & $k_1$
+  \end{tabular}
+  \caption{The wrap-then-decrypt attack.}
+  \label{fig:bg:wtd}
+\end{figure}
+
+Other similar attacks exist.
+For example, in \emph{encrypt-then-unwrap} the attacker encrypts a known key $k$ under $h_2$ and then unwraps it, since $h_2$ has attributes \texttt{unwrap} and \texttt{encrypt} set.
+Then, it imports it in the device with a fresh handle $h_3$ and attribute \texttt{wrap} set, and this is possible since once a key is unwrapped, attributes might be changed.
+Finally, $h_1$ (that refers to the sensitive key $k_1$) can be wrapped using the fresh handle $h_3$ obtaining the encryption of $k_1$ under the known key $k$, thus allowing the attacker to perform decryption.
+
+These attacks could be in principle prevented by forbidding the use of conflicting roles, e.g., \texttt{wrap}, \texttt{decrypt} or \texttt{unwrap}, \texttt{encrypt}.
+However, this solution does not work as attributes can be set and unset liberally.
+An extended analysis of different attacks can be found in \citet{delaune2010formal,focardi2011introduction}.
+
+% From NordSec Sec. 1.
+Mitigations such as \texttt{wrap\_with\_trusted} can prevent some such attacks, but require carefully managed trusted keys and users~\citep{focardi2021cloud}.
+This motivates policy-based approaches that explicitly constrain how keys of different roles may be used.
+
+\section{Key Management Policies}\label{sec:bg:policies}
+
+% From ITASEC Sec. 1.
+\citet{focardi2021strands} used strand spaces to model a core yet significant subset of key management APIs.
+These APIs include operations such as symmetric key encryption, decryption, wrapping, and unwrapping.
+Using the CPSA tool~\citep{cpsa2009,liskov2016cpsa}, they were able to automatically rediscover several well-known attacks.
+Building on this, they introduced a generic key management policy model that leverages dynamic key typing.
+In this model, each key is assigned a specific type upon creation, and the policy dictates which cryptographic operations can be performed by a given key type, specifying how it may interact with other key types or data.
+The modeled operations are limited to encryption and decryption, as key wrapping and unwrapping are essentially encryption and decryption applied to cryptographic keys.
+Focardi and Luccio used strand spaces to establish a general key secrecy theorem tailored to a typed version of the API.
+The proof identified the critical requirements of the key management policy and some underlying assumptions, and is based on a closure operation, which provides an over-approximation of the potential types a key can assume at runtime.
+Examining this closure allows them to quickly identify critical cases that correspond to vulnerabilities or attacks.
+This model was later mechanized and refined in Rocq~\citep{busi2025strandsrocq}.
+Chapter~\ref{ch:keymgmt} verifies policies written in this model with Tamarin.
+
+\subsection{Definition}
+
+% From ITASEC Sec. 2.3.
+A way of defining what can be encrypted or decrypted by a given key is to use key management policies.
+Here we consider the model by \citet{focardi2021strands}, where they consider $N$ key types $K_1, K_2, \ldots, K_N$, and a separate type $D$, representing data.
+From now on, we will assume inputs of cryptographic operations to be always associated to at least one of these types.
+Let $\mathcal{K} = \{K_1, K_2, \ldots, K_N\}$, $\mathcal{KD} = \{K_1, K_2, \ldots, K_N, D\}$, and $\mathcal{L} = \{e, d\}$.
+
+\begin{definition}[Key management policy, \citealp{focardi2021strands}]\label{def:bg:policy}
+A key management policy is a relation $P \subseteq \mathcal{K} \times \mathcal{L} \times \mathcal{KD}$.
+\end{definition}
+
+We write $K \xrightarrow{l}_P J$ when $(K,l,J) \in P$ and $K \xrightarrow{e/d}_P J$ when both $K \xrightarrow{e}_P J$ and $K \xrightarrow{d}_P J$.
+From now on, if there is no ambiguity, we will omit the policy $P$ we are referring to, writing $K \xrightarrow{l} J$.
+Intuitively, $K \xrightarrow{l} J$ means that $K$ can perform operation $l$ over $J$.
+Possible operations are encryption and decryption, respectively denoted by $e$ and $d$.
+For example, $K_1 \xrightarrow{e} K_2$ means that keys of type $K_1$ can encrypt (i.e., wrap) keys of type $K_2$, while $K_3 \xrightarrow{d} D$ means that keys of type $K_3$ can decrypt data.
+Notice that, $D \xrightarrow{l} J$ is not a valid policy entry, as $D \notin \mathcal{K}$.
+In fact, data should not be used as cryptographic keys.
+
+% From NordSec Sec. 2.2.
+This distinction between operations on keys and operations on data is central: the same underlying cryptographic direction may correspond to key wrapping or ordinary data encryption, and unsafe combinations of these capabilities can compromise key secrecy or integrity.
+
+\subsection{Example Policies}
+
+\begin{figure}[htbp]
+  \centering
+  \polPlain
+  \caption{Plain hierarchical policy~\citep{focardi2021strands}.}
+  \label{fig:bg:plain}
+\end{figure}
+
+\begin{figure}[htbp]
+  \centering
+  \polSelfWrap
+  \caption{An insecure self-wrapping policy~\citep{focardi2021strands}.}
+  \label{fig:bg:selfwrap}
+\end{figure}
+
+\begin{figure}[htbp]
+  \centering
+  \polDiamond
+  \caption{Flawed diamond-like hierarchical policy~\citep{focardi2021strands}.}
+  \label{fig:bg:diamond}
+\end{figure}
+
+% From ITASEC Sec. 2.3.
+The simplest key management policy considered in \citet{focardi2021strands} is depicted in Figure~\ref{fig:bg:plain}.
+In this policy, a key of type $K_i$ can wrap (i.e., encrypt) and unwrap (i.e., decrypt) any key of type $K_{i+1}$ (for $i \in \{1, \ldots, N-1\}$), and a key of type $K_N$ can encrypt and decrypt data.
+This seems a safe approach to key management since there is no confusion or non-determinism about key roles: any decryption/unwrapping has a unique resulting type for the corresponding plaintext.
+
+Consider now the policy depicted in Figure~\ref{fig:bg:selfwrap}: keys of type $K_2$ only encrypt and decrypt data, while those of type $K_1$ can wrap/unwrap keys of types $K_1$ and $K_2$.
+This policy is non-deterministic since upon unwrap with a key of type $K_1$ we might import the decrypted key as $K_1$ or as $K_2$.
+This unwrapping behavior is tricky and allows for changing the type of a key through a wrap-then-unwrap pattern.
+For example, a key $k_1$ of type $K_1$ could wrap itself and then unwrap with type $K_2$, producing a copy of itself in a different type.
+While this pattern is allowed by the policy it clearly enables a \emph{wrap-then-decrypt} attack (see Section~\ref{sec:bg:pkcs11}): once $k_1$ is unwrapped with type $K_2$ it can be used to decrypt itself as data, leaking the value in the clear.
+In \citet{focardi2021strands} it is also considered the flawed policy of Figure~\ref{fig:bg:diamond} where it might happen that a key $k_2$ of type $K_2$ is wrapped by a key $k_1$ of type $K_1$ and then unwrapped as a key of type $K_4$.
+Then, $k_2$ can be used to carry out a wrap-then-decrypt attack over keys of type $K_3$ since it has both type $K_2$ and type $K_4$.
+% Note: the paper says K_3 here; K_4 is correct per the figure.
+
+\section{Summary}\label{sec:bg:summary}
+
+% NEW
+In this chapter we introduced the Tamarin prover.
+Protocols are modeled as multiset rewriting rules.
+Properties are first-order formulas over the actions in a trace.
+The adversary controls the network, and compromise is modeled with explicit rules.
+Restrictions limit the traces that are considered; they express checks and assumptions, and must be used with care.
+Tamarin searches backwards for a counterexample and may fail to terminate, so we help it with source lemmas, helper invariants, induction, and heuristics or tactics that choose the order of the search.
+Sanity lemmas check that the model can run, and may themselves need pinning.
+We also introduced key management APIs, the attacks on them, and the policy model that restricts which key can be used for which operation.
+In the next chapter we use Tamarin to verify such policies automatically.

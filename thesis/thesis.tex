@@ -1,0 +1,174 @@
+\documentclass[final,10pt]{phdimt}
+\usepackage[T1]{fontenc}
+% to obtain a PDF/A compliant file
+% set up thesis metadata by filling in the output.xmpdata file 
+% rename the file as thesis.xmpdata if you are using a different editor than Overleaf
+
+
+
+
+% list here the bibfiles you want to use
+% note that you have to add the extension since the template uses
+% biblatex and biber to compile the references
+\addbibresource{references.bib}
+
+% Code listings for Tamarin models
+\usepackage{listings}
+\lstdefinestyle{tamarin}{
+  basicstyle=\ttfamily\footnotesize,
+  columns=fullflexible,
+  keepspaces=true,
+  frame=single,
+  breaklines=true,
+  xleftmargin=2pt,
+  xrightmargin=2pt,
+  upquote=true
+}
+
+% No dashes for repeated authors in the bibliography
+\ExecuteBibliographyOptions{dashed=false}
+
+% Definitions
+\usepackage{amsthm}
+\theoremstyle{definition}
+\newtheorem{definition}{Definition}[chapter]
+\newtheorem{example}{Example}[chapter]
+
+% Policy graphs
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta,positioning}
+\tikzset{
+  kt/.style={circle,draw,inner sep=1pt,minimum size=5.5mm,font=\small},
+  pe/.style={-{Stealth[length=1.6mm]},semithick},
+  lb/.style={font=\scriptsize\itshape,above}
+}
+
+% Chapter 6 (Lightning Network paper): names, inline code, theorems, listings
+\usetikzlibrary{calc,fit,backgrounds}
+\usepackage{multirow}
+\usepackage{array}
+\usepackage{xcolor}
+\usepackage{url}
+\newcommand{\tamarin}{Tamarin}
+\newcommand{\proverif}{ProVerif}
+\newcommand{\sapic}{Sapic+}
+\newcommand{\maude}{Maude}
+\usepackage{longtable}
+\counterwithin{figure}{chapter}
+\counterwithin{table}{chapter}
+\DeclareUrlCommand\code{\def\UrlFont{\ttfamily\upshape}}
+\expandafter\def\expandafter\UrlBreaks\expandafter{\UrlBreaks\do\_\do\(\do\-\do\,}
+\setlength{\emergencystretch}{2em}
+\theoremstyle{plain}
+\newtheorem{lemma}{Lemma}[chapter]
+\newtheorem{theorem}{Theorem}[chapter]
+\theoremstyle{definition}
+\newtheorem{remark}{Remark}[chapter]
+\definecolor{kwred}{RGB}{170,20,20}
+\definecolor{cmtgray}{RGB}{110,110,110}
+\lstdefinelanguage{spthy}{
+  morekeywords={rule,lemma,restriction,let,in,exists-trace,all-traces,builtins,
+                theory,begin,end,functions,equations},
+  sensitive=true,
+  morecomment=[l]{//},
+  morecomment=[s]{/*}{*/},
+  morestring=[b]",
+}
+\lstdefinestyle{spthy}{
+  language=spthy,
+  basicstyle=\ttfamily\scriptsize,
+  keywordstyle=\bfseries\color{kwred},
+  commentstyle=\itshape\color{cmtgray},
+  stringstyle=\ttfamily,
+  numbers=left, numberstyle=\tiny\color{cmtgray}, numbersep=4pt,
+  xleftmargin=10pt, columns=fullflexible, keepspaces=true,
+  breaklines=true, breakatwhitespace=true, postbreak=\mbox{\tiny$\hookrightarrow$\ },
+  showstringspaces=false, upquote=true, aboveskip=4pt, belowskip=4pt,
+  literate={∃}{{$\exists$}}1 {∀}{{$\forall$}}1 {∧}{{$\wedge$}}1 {∨}{{$\vee$}}1
+           {¬}{{$\neg$}}1 {⇒}{{$\Rightarrow$}}1 {∥}{{$\parallel$}}1 {⊥}{{$\bot$}}1
+           {→}{{$\rightarrow$}}1,
+}
+\lstnewenvironment{spthy}[1][]{\lstset{style=spthy,#1}}{}
+\newcolumntype{L}[1]{>{\raggedright\arraybackslash}p{#1}}
+\DeclareRobustCommand{\txout}[1]{\mbox{\setlength{\fboxsep}{0.8pt}\setlength{\fboxrule}{0.4pt}\fbox{\scriptsize\textbf{#1}}}}
+
+% Policy graphs and table marks for Chapters 2 and 3
+\input{mainmatter/policy-macros}
+
+% LaTex metadata (used in the frontmatter)
+
+\title{<Thesis Title>}
+\author{<Author Name>}
+\mail{<Author Email Address>}
+% Specify PhD progam, track name, and/or curriculum, as needed. Comment track or curriculum if not needed.
+\program{<QUALCOSA>}
+%\track{}
+%\curriculum{}
+\coordinator{<coordinator>}
+\coordinatorinst{\IMT{}}
+\cycle{<Cycle Number>}
+\pubyear{<Defense Year>}
+
+
+\advisor{Prof.\ <Advisor>}
+\advisorinst{<Advisor Institution>}
+\coadvisor{Prof.\ <Co-Advisor>}
+\coadvisorinst{<Co-Advisor Institution>}
+\secondcoadvisor{Prof.\ <2nd Co-Advisor>}
+\secondcoadvisorinst{<2nd Co-Advisor Institution>}
+
+
+% Set revieweres here. Comment unneeded reviewer entries.
+\firstreviewer{<Reviewer 1>}
+\firstreviewerinst{<Reviewer 1 institution>}
+\secondreviewer{<Reviewer 2>}
+\secondreviewerinst{<Reviewer 2 institution>}
+%\thirdreviewer{}
+%\thirdreviewerinst{}
+
+\begin{document}
+
+% Let's do not cheat on line spacing
+\renewcommand\baselinestretch{1}
+\baselineskip=14pt
+
+
+\frontmatter
+
+\pagestyle{empty} % following pages do not require page numbering
+\maketitle{}
+\makereviewerspage{}
+\include{frontmatter/dedication}
+\pagestyle{plain} % numbering is shown from now on
+
+\tableofcontents
+\listoffigures
+\listoftables
+\include{frontmatter/acknowledgement}
+\include{frontmatter/vita}
+\include{frontmatter/abstract}
+
+
+\mainmatter{}
+
+% Chapter order after the restructuring of 27 Oct 2026 (advisors' feedback).
+% The old order is in backup-before-restructure-2026-10-27/thesis.tex.
+% Folder numbers no longer match chapter numbers:
+%   Ch.1 1/introduction     Ch.2 2/background (was 2/tamarin)
+%   Ch.3 3/keymgmt (merges 3/itasec and 5/nordsec)
+%   Ch.4 4/csr              Ch.5 6/payment     Ch.6 7/conclusion
+\include{mainmatter/1/introduction}
+\include{mainmatter/2/background}
+\include{mainmatter/3/keymgmt}
+\include{mainmatter/4/csr}
+\include{mainmatter/6/payment}
+\include{mainmatter/7/conclusion}
+
+\appendix
+\include{appendix/A/appA}
+
+\printbibliography{}
+\makecopyright{}
+
+
+\end{document}

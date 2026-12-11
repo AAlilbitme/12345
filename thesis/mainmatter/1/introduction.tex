@@ -1,0 +1,183 @@
+% !TEX root = ../../thesis.tex
+% Chapter 1. Introduction.
+% Text marked % NEW is new. Other text is taken from the papers, as noted.
+
+\chapter{Introduction}\label{ch:intro}
+
+\section{Motivation}\label{sec:intro:motivation}
+
+% From ITASEC Sec. 1.
+Cryptography has become increasingly pervasive with the expansion of IoT, home automation, and Industry~4.0, which have significantly widened the attack surface.
+This growth requires the adoption of cryptographic protocols to safeguard communications and data.
+However, encryption is inherently complex, and cryptographic mechanisms do not all offer the same level of security.
+Bugs in protocols and their implementations can weaken, or in some cases completely nullify, the guarantees of the adopted cryptographic methods.
+
+% From NordSec Sec. 1.
+Cryptographic security ultimately relies on protecting cryptographic keys, making secure key management a critical component of any cryptographic system~\citep{schneier1996applied}.
+
+% NEW
+A key is only secret if every step of its life is secure.
+The key must be installed safely into the device.
+Inside the device, the API must only allow safe operations on the key.
+When the key is exported, it must be wrapped under another key.
+When the key is used in a protocol, the protocol must not leak it.
+A mistake in any of these steps can expose the key, even when the cryptography itself is sound.
+
+This thesis studies several of these steps, and follows a key through its life (Figure~\ref{fig:intro:life}).
+Chapter~\ref{ch:csr} studies how keys are installed into low-cost IoT devices in the first place.
+Chapter~\ref{ch:keymgmt} studies the API that manages keys inside a device.
+Chapter~\ref{ch:payment} studies a protocol that uses keys to protect money, the Lightning Network.
+There, two parties keep a shared state that changes over time, and payments are routed through other parties.
+
+% NEW
+\begin{figure}[htbp]
+  \centering
+  \begin{tikzpicture}[
+      stage/.style={draw,rounded corners=2pt,align=center,font=\small,
+                    minimum width=2.6cm,minimum height=1.1cm,inner sep=3pt},
+      arr/.style={-{Stealth[length=2mm]},semithick},
+      node distance=6mm]
+    \node[stage] (prov) {\textbf{Provisioning}\\ key enters\\ the device};
+    \node[stage,right=of prov] (api) {\textbf{Management}\\ key used and\\ wrapped by an API};
+    \node[stage,right=of api] (use) {\textbf{Use}\\ key protects\\ a shared state};
+    \draw[arr] (prov) -- (api);
+    \draw[arr] (api) -- (use);
+    \node[below=1mm of prov,font=\footnotesize] {Chapter~\ref{ch:csr}};
+    \node[below=1mm of api,font=\footnotesize] {Chapter~\ref{ch:keymgmt}};
+    \node[below=1mm of use,font=\footnotesize] {Chapter~\ref{ch:payment}};
+  \end{tikzpicture}
+  \caption{The life of a key and the chapters of this thesis that study each step.}
+  \label{fig:intro:life}
+\end{figure}
+
+\paragraph{Keys inside a device.}
+% From NordSec Sec. 1 and ITASEC Sec. 1.
+A central key-management operation is key wrapping: a key is encrypted under another key so that it can be exported or provisioned without being exposed in cleartext.
+Dually, unwrapping imports a wrapped key into a protected component.
+Key-management APIs therefore manipulate both protected keys and ordinary data, and subtle interactions between these two classes of operations can lead to serious vulnerabilities.
+Despite its apparent simplicity, the wrap/unwrap operations have led to various vulnerabilities and attacks on real devices.
+A classical example is the wrap-then-decrypt attack on PKCS\#11~\citep{clulow2003security,oasis2022pkcs11}: if the same key can both wrap keys and decrypt data, an application can wrap a confidential key and subsequently decrypt the resulting ciphertext as ordinary data, exposing the key in cleartext.
+% NEW
+Key management policies~\citep{focardi2021strands} restrict which key may be used for which operation.
+Whether a given policy really keeps keys secret is a subtle question, and it is the topic of Chapter~\ref{ch:keymgmt}.
+
+\paragraph{Keys entering a device.}
+% From CSR Sec. I.
+A fundamental requirement in IoT deployments is secure device provisioning, namely the process by which a device is initialized with cryptographic credentials and securely enrolled into its target system.
+Weaknesses at this stage can permanently compromise devices and enable large scale attacks.
+Provisioning security is particularly challenging in the low-cost segment of the IoT market.
+Many devices are produced under strict cost constraints, where adding dedicated secure elements or hardware security modules is economically infeasible.
+At the same time, IoT supply chains are increasingly complex and globally distributed, which enables adversaries to attempt device cloning, firmware modification, or credential extraction prior to deployment.
+% NEW
+Chapter~\ref{ch:csr} asks which guarantees a provisioning protocol can still give in this setting, and under which trust assumptions.
+
+\paragraph{Keys protecting a shared state.}
+% From the Lightning chapter, Sec. 5.1.
+Bitcoin~\citep{nakamoto2008} is costly, has low bandwidth and high latency.
+Payment channels let two users pool funds, then perform arbitrarily many payments quickly and cheaply via balance updates, relying on the blockchain only to resolve disputes; revocation ensures that no honest party loses money.
+Payment channel networks such as the Lightning Network~\citep{poon2016} route funds transitively across channels.
+Due to the sheer complexity of its specification~\citep{bolts}, it suffers from many attacks~\citep{tikhomirov2020,malavolta2019,aumayr2021}.
+% NEW
+Here the keys sign states that are replaced again and again, and a party that publishes an old state can be punished.
+This makes the protocol much more stateful than those of the previous chapters, and it is the topic of Chapter~\ref{ch:payment}.
+
+\section{Formal Verification}\label{sec:intro:formal}
+
+% From CSR Sec. I.
+Given the subtle nature of cryptographic protocol design, informal reasoning is insufficient, especially in adversarial scenarios.
+Formal verification is therefore essential to obtain strong and well defined security guarantees.
+
+\paragraph{Symbolic and computational models.}
+% From the Lightning chapter, Sec. 5.1.
+Protocol verification is split between two main classes of models.
+In the computational model, inherited from cryptography, attackers and participants are polynomial-time algorithms and results are typically probabilistic; its tools, such as \textsc{CryptoVerif}~\citep{blanchet2006}, \textsc{EasyCrypt}~\citep{barthe2011}, \textsc{Squirrel}~\citep{baelde2021} and \textsc{CryptoVampire}~\citep{jeanteur2024}, require substantial manual effort or are narrower in scope.
+The symbolic (\emph{Dolev-Yao}) model~\citep{dolev1983security} gives the attacker infinite computational power but limits it to a fixed term algebra, abstracting away from cryptography to focus on the logic of a protocol, where much attacker activity is found.
+It enjoys successful automated verifiers, such as ProVerif~\citep{blanchet2001,blanchet2016proverif} and Tamarin~\citep{meier2013tamarin,basin2022tamarin}.
+Mechanised proofs cover widely used protocols such as TLS~1.3~\citep{cremers2017tls}.
+
+% NEW
+All results of this thesis are in the symbolic model.
+This is a deliberate choice.
+The problems we study are logical: a key that may be used for the wrong operation, a trust assumption that is missing, or a payment step that is not tied to the channel state.
+These are exactly the problems that the symbolic model captures well.
+
+\paragraph{The Tamarin prover.}
+% NEW
+In this thesis we use the Tamarin prover~\citep{meier2013tamarin,basin2022tamarin}.
+Tamarin is a tool for the symbolic analysis of security protocols.
+It considers an unbounded number of sessions and parties.
+Protocols are written as multiset rewriting rules, so state that changes over time, such as the attributes of a key or the current state of a payment channel, can be modeled directly.
+Tamarin either proves a property for all executions, or finds an attack.
+It can also fail to terminate.
+In practice, this last case is common.
+A large part of this thesis is about helping Tamarin terminate.
+We do this with source lemmas, helper invariants, induction, and the choice of proof-search heuristics.
+These techniques are introduced in Chapter~\ref{ch:background}.
+
+\paragraph{What a proof means.}
+% NEW
+A proof in Tamarin holds for the model, not for the deployed system.
+Every model abstracts the system, and every model makes assumptions.
+Some assumptions are hidden in the rules: for example, a rule that is missing is an action that nobody can perform.
+Others are explicit, written as restrictions that remove some executions.
+In this thesis we try to keep assumptions explicit, to name them, and to check that they are necessary.
+We also check with sanity lemmas that the models can actually run, since a model where nothing can happen satisfies every security property.
+
+\section{Research Questions}\label{sec:intro:rq}
+
+% NEW
+This thesis addresses the following research questions.
+\begin{description}
+  \item[RQ1.] Can key management policies be verified automatically in Tamarin, what is needed to make the analysis terminate, and can the analysis be made general enough to characterize whole policy spaces? (Chapter~\ref{ch:keymgmt})
+  \item[RQ2.] Can a provisioning protocol for low-cost IoT devices without a secure element achieve strong security guarantees, and under which trust assumptions? (Chapter~\ref{ch:csr})
+  \item[RQ3.] Can the same techniques be applied to protocols with a state that changes over time, such as the payment channels and multi-hop payments of the Lightning Network? (Chapter~\ref{ch:payment})
+  \item[RQ4.] Which techniques make Tamarin terminate on models of this kind, and how far do they carry over from one domain to another? (all chapters, discussed in Chapter~\ref{ch:conclusion})
+\end{description}
+
+\section{Contributions}\label{sec:intro:contributions}
+
+% NEW, based on the contribution paragraphs of each paper.
+The main contributions of this thesis are the following.
+\begin{itemize}
+  \item \textbf{Key management policies in Tamarin (Chapter~\ref{ch:keymgmt}).}
+  We conduct the first fully automated analysis of some of the key management policy examples of \citet{focardi2021strands}, along with a few additional variants.
+  We show that this requires the careful development of source lemmas, and we use the counterexamples found by Tamarin to understand the attacks.
+  We then make the analysis policy-parametric with a tool, \texttt{PolicyCompiler}. Given a finite policy, it generates the Tamarin analysis together with policy-specific helper invariants that guide the proof search.
+  We characterize all one-key policies in terms of minimal flawed and maximal secure policies, analyze all 4096 two-key policies, and show a duality between key secrecy and key integrity.
+  \item \textbf{A formally verified provisioning protocol (Chapter~\ref{ch:csr}).}
+  We design a lightweight provisioning protocol for low-cost IoT devices without secure elements, based on a simplified variant of the Noise framework.
+  We verify it in Tamarin and make explicit the minimal trust boundary required for secure provisioning: protection of ephemeral device secrets and integrity of the manufacturing channel.
+  \item \textbf{Formal verification of the Lightning Network (Chapter~\ref{ch:payment}, unpublished work).}
+  One Tamarin theory models the channel layer of the Lightning Network (unboundedly many updates, revocation, punishment) and multi-hop HTLC routing over routes of any length, against a Dolev-Yao adversary that can compromise long-term keys.
+  We prove that only cheating or compromised parties are punished, that the receiver's invoice authenticates settlements unless the receiver's key is compromised, and that preimages stay secret.
+  Under three liveness restrictions, we prove intermediary safety and, in runs without key compromise, payment atomicity. We also show that timely claiming is necessary.
+  We show that a hop of a settled payment whose hash is offered once is bypassed only if some long-term key is compromised. On a fixed route with three intermediaries, per-hop locks as in PTLCs prevent bypassing the honest middle one when the sender is honest.
+  % NEW
+  \item \textbf{Proof engineering for Tamarin (all chapters).}
+  Across the three domains, we identify why Tamarin fails to terminate and what makes it terminate: source lemmas for terms recovered by decryption, helper invariants that are generated from a static analysis of the policy, induction for repeated state updates and routes of any length, and the choice of proof-search heuristics.
+  Every helper lemma is itself proved by Tamarin, so none of them is an assumption.
+  We also make the remaining assumptions explicit as named restrictions, and we check that the key ones are necessary.
+\end{itemize}
+
+\section{Publications}\label{sec:intro:publications}
+
+% NEW
+This thesis is based on the following publications.
+\begin{itemize}
+  \item M.~Busi, R.~Focardi, S.~Gul, and F.~L.~Luccio. Automated Analysis of Key Management Policies. In \emph{ITASEC \& SERICS 2025}, CEUR Workshop Proceedings, 2025~\citep{busi2025itasec}. (Chapter~\ref{ch:keymgmt})
+  \item S.~Gul, M.~Busi, R.~Focardi, F.~L.~Luccio, and F.~Palmarini. A Formally Verified Provisioning Protocol for Low-Cost IoT Devices. In \emph{IEEE CSR 2026}~\citep{gul2026csr}. (Chapter~\ref{ch:csr})
+  \item M.~Busi, R.~Focardi, S.~Gul, and F.~L.~Luccio. Secure Key Management Policies in Tamarin. In \emph{NordSec 2026}~\citep{busi2026nordsec}. (Chapter~\ref{ch:keymgmt})
+\end{itemize}
+Chapter~\ref{ch:payment} presents ongoing work that has not yet been published.
+
+\section{Thesis Structure}\label{sec:intro:structure}
+
+% NEW
+The thesis is organized as follows.
+Chapter~\ref{ch:background} gives the background: the Tamarin prover, how its proof search works and the techniques we use to make it terminate, key management APIs and the model of key management policies.
+Chapter~\ref{ch:keymgmt} verifies key management policies, first with hand-written models for selected policies and then with a policy-parametric analysis that covers whole policy spaces.
+Chapter~\ref{ch:csr} moves from keys inside a device to how keys reach the device, and presents a provisioning protocol for low-cost IoT devices.
+Chapter~\ref{ch:payment} applies the same approach to the Lightning Network, a protocol whose state changes many times and whose parties depend on each other (ongoing work).
+Chapter~\ref{ch:conclusion} summarizes the results, discusses what we learned about proof automation in Tamarin, and points to future work.
+Appendix~\ref{app:lightning} gives the lemmas and model listings of Chapter~\ref{ch:payment}.
+Each chapter can be read on its own after Chapter~\ref{ch:background}; the chapter-specific background, such as the Noise framework or payment channels, is given in the chapter itself.
