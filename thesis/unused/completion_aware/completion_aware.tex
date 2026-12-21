@@ -1,0 +1,1029 @@
+% !TEX root =  ../../thesis.tex
+\graphicspath{{mainmatter/6/figures/}}
+\providecommand{\tc}[1]{\texttt{#1}}
+
+\chapter{Completion-Aware Verification of Lightning Payments}\label{ch:payment}
+
+In Chapters~\ref{ch:keymgmt} and~\ref{ch:csr} the protected asset was a key: a key stored in a token, and a key placed in a device. In this chapter the asset is money. We study the Lightning Network, a payment channel network built on top of Bitcoin, and verify a symbolic model of its channels and of multi-hop payments in \tamarin{}. As in the previous chapters, a large part of the work is making the analysis terminate: the model is the largest of this thesis, and its precomputation alone takes several gigabytes of memory.
+
+Formal models of the Lightning Network usually treat the steps of a Hash Time-Locked Contract (HTLC), namely add, settle and fail, as instantaneous events. In the deployed protocol an HTLC step only takes effect once both channel parties hold a new signed commitment and have revoked the old one; until then, either party can still publish the previous state. We present a model in which every HTLC step is routed through a complete channel update (new state, revocation of the old state, commit), on top of a channel model with funding, revocation, punishment, unilateral and cooperative closing, and a Dolev--Yao attacker that can compromise long-term keys. We prove that an HTLC step takes effect if and only if a matching channel update completed, that the updates of a channel are strictly sequential, and that the 50 safety properties of the underlying payment model are preserved. Liveness properties are proved under explicit fairness assumptions stated on committed updates, and exists-trace lemmas show that payments, refunds and a second HTLC on the same channel remain possible. Finally, we replace the single update rule by an exchange of messages and report which results survive.
+
+This chapter is joint work with Simon Jeanteur and Matteo Maffei (TU~Wien).
+
+
+% ======================================================================
+\section{Introduction}\label{sec:ln:intro}
+
+Bitcoin~\citep{nakamoto2008} is the most important cryptocurrency in terms of market capitalisation. It is, however, very lacking in many usability and scalability aspects: it is costly, has low bandwidth (only a few dozen transactions per second), and high latency. Many protocols strive to alleviate those shortcomings.
+
+\paragraph{Payment Channel Networks}
+Notably, payment channels enable a pair of users to quickly and cheaply perform arbitrarily many payments by relying on the blockchain only to resolve disputes. Both agents pool together funds and then iteratively update their balance. The scripts involved and the protocol itself ensure that no honest agent loses money, by relying on a revocation mechanism: any party closing a channel using an outdated favourable state can be punished, consequently losing all funds invested in the channel. However, payment channels are constrained to pairs of users. Two unconnected users still need to establish a channel in order to perform a payment; this is often not cost effective. Thus arose the concept of payment channel networks: one transitively propagates funds across payment channels to perform a payment between two users that are part of the same network but not connected directly. The most popular of such protocols is perhaps the Lightning Network~\citep{poon2016}, with about 170M\$ locked on the network~\citep{oneml2026}.
+
+Due to the sheer complexity of its specification~\citep{bolts}, it suffers from many attacks~\citep{tikhomirov2020,malavolta2019,aumayr2021}. And despite promising ongoing efforts~\citep{grundmann2026,litos2026} it does not yet feature any complete and unbounded verified formalisation. This chapter contributes to closing that gap.
+
+\paragraph{Protocol Verification}
+Designing and analysing cryptographic protocols is a notoriously difficult and error-prone task, as already illustrated by the various attacks and tentative fixes on the Lightning Network. Formal methods provide hope for a more robust verification of protocols, and automation.
+
+Protocol verification is further split between two main classes of models: the computational model---inherited from cryptography, where the attackers and the participants are polynomial-time algorithms and results are typically probabilistic---and the symbolic (or \emph{Dolev-Yao}) model~\citep{dolevyao1983}---where the attacker has infinite computational power but is limited to a set term algebra. The symbolic model notably abstracts away from cryptography and focuses on the logic of a protocol, where much of the attacker activity is typically found.
+
+Although some tools exist to help the cryptographer in the computational model, such as \textsc{CryptoVerif}~\citep{blanchet2006}, \textsc{EasyCrypt}~\citep{barthe2011}, \textsc{Squirrel}~\citep{baelde2021} or \textsc{CryptoVampire}~\citep{jeanteur2024}, they all are brittle, hard to use and/or very scoped. In contrast, symbolic verification enjoys very successful automated verifiers in the form of \proverif~\citep{blanchet2001} and \tamarin~\citep{meier2013tamarin}. In particular, \tamarin{} is a multiset rewriting-based automated protocol verifier with a large pedigree of widely used protocols verified, such as \textsc{WireGuard}~\citep{lipp2019}, TLS~1.3~\citep{cremers2017tls} among many others.
+
+
+
+\paragraph*{The gap between the layers}
+Formal analyses of Lightning~\citep{grundmann2026,litos2026,kiayias2020} and of multi-hop locks~\citep{malavolta2019,aumayr2021} make different choices on how the two layers interact. Symbolic models in particular tend to treat an HTLC step as an atomic event: once a forwarder decides to settle, the settle has happened. In the protocol it has not. A settle becomes binding only when both parties hold a new commitment that reflects it and have revoked the commitment in which the HTLC was still pending. Between these points, a party can still publish the old state, and the step can be lost if the channel closes. A model that ignores this window can prove properties that rely on steps that never became binding.
+
+\paragraph*{This chapter}
+We close this gap for a symbolic model in \tamarin~\citep{meier2013tamarin}. We start from a channel and multi-hop payment model (opening, update and revocation, publication of current, pending and revoked states, punishment, and HTLC routing with timeouts) and change one thing: every HTLC step is a request for a channel update, and its effect is enabled only after that update has completed. We call this abstraction \emph{completion-aware}.
+
+\paragraph{Contributions}
+
+
+
+\begin{itemize}
+\item A completion-aware \tamarin{} model of Lightning channels and multi-hop HTLC payments, in which add, settle and fail take effect only after a complete channel update (Section~\ref{sec:ln:htlcupd}).
+\item A correspondence in both directions between HTLC steps and channel updates: no step takes effect without a completed update of its channel, and every committed step comes from the matching update (Section~\ref{sec:ln:goal2}).
+\item Structural results about the channel layer: updates of a channel never fork, every update starts from a completed state, each update completes at most once, and a mutation experiment showing that the funding single-spend constraint is what prevents a second publication (Section~\ref{sec:ln:structure}).
+\item Preservation of the 50 safety properties of the underlying payment model and liveness under explicit fairness assumptions stated on committed updates, with exists-trace witnesses that rule out vacuity (Section~\ref{sec:ln:safety}).
+\item The proof engineering needed for a model whose precomputation alone takes 7.8\,GB: tactics, helper lemmas, pinned witnesses, and the placement of reused lemmas (Section~\ref{sec:ln:engineering}). All results are reproduced on two \tamarin{} versions.
+\item A variant in which the channel update is an exchange of messages, with the results that survive and an attack that appears when a party is compromised (Section~\ref{sec:ln:network}).
+\end{itemize}
+
+% ======================================================================
+\section{Protocol Overview and Threat Model}\label{sec:ln:overview}
+
+The Lightning Network can be split into two main parts: the \emph{Payment Channels} and the \emph{Routing}. The first one enables to transfer funds quickly and efficiently between two participants with reduced interaction with a blockchain. However, the setup is comparatively expensive.
+
+The routing protocol organises and secures transfers going beyond a single channel, scaling a mean of localized pairwise payments to a whole network.
+
+Each part carries its own cryptographic mechanism. In the payment channel, revocation keys protect against \emph{outdated states}. In the routing protocol, a payment hash and a deadline control the \emph{transfer}. They meet only in the commitment transaction, where an in-flight payment is an extra output. It is subject to the same revocation as the rest of the channel. We included it in our model as well: every step of an in-flight payment (add, settle, fail) is itself a channel update, and takes effect only once that update has completed (Section~\ref{sec:ln:htlcupd}).
+
+
+
+
+This section gives an overview of these two parts.
+
+% ----------------------------------------------------------------------
+\subsection{Payment Channel}\label{sec:ln:channel}
+
+The Payment Channel protocol fundamentally enables two agents to \emph{commit} and \emph{revoke} a shared blockchain-related ``state''. This state typically tracks the balance of some multi-sig~\citep{bip11} \emph{common fund}, effectively transferring coins between its two participants. The state is represented by valid transactions spending that common fund, and a payment channel ensures these transactions are valid and that no agent can publish an old, favourable state. The latter property comes from careful signing (restricting transactions to agreed-upon shapes) and \emph{punishing}: a participant may unconditionally retrieve \emph{all} funds locked in a channel if their counterparty puts an old state on chain.
+
+Concretely, the two parties open a channel. They use an \texttt{on\_\allowbreak{}chain} funding transaction that pays into a 2-of-2 output. After that, they make off-chain payments. They send signed commitment transactions back and forth. They can update the state by exchanging new commitments. When the state is being updated, parties exchange revocation secrets for the previous commitment and revoke the old state. If one party publishes an old commitment after revocation, the other party may claim all funds. In between state updates, any commitment that has not been revoked yet is considered a valid unilateral close. If it's being published by either party, there will be no penalty. The punishment will be triggered only when a revoked secret commitment is published.
+
+
+Channels can be closed either cooperatively, in which both parties agree on the final balance and settle in a single chain transaction, or unilaterally. In a unilateral closing, one party broadcasts an unrevoked commitment. Both parties have to wait for a time lock (CLTV; Common abbreviation for the \texttt{CheckLockTimeVerify} opcode) to expire; this gives the other party time to detect whether the published secret is revoked or not. If a revoked state is published, then the other party can unilaterally punish the cheater and claim the entirety of the channel funds protected by a relative timelock (CSV; Common abbreviation for the \texttt{CheckSequenceVerify} opcode).
+
+
+In the context of the Lightning Network, the state also tracks in-flight payments which will propagate further than this channel. These are carried by \emph{hash time-locked contracts} (HTLCs). We discuss HTLCs fully in Section~\ref{sec:ln:routing}. The protocol relies on two things: careful handling of revocation keys and careful handling of transaction signatures. Figure~\ref{fig:ln:lifecycle} shows the channel lifecycle.
+Adding, settling or failing an HTLC changes the commitment, so each of these steps is itself a state update.
+
+
+\begin{figure}[t]
+  \centering
+  \includegraphics[width=0.8\columnwidth]{mainmatter/6/figures/fig1_lifecycle.pdf}
+  \caption{Channel lifecycle. Green: open and cooperative close. Blue: update loop. Orange: unilateral close with its CSV delay. Red: revoked publish and punishment. \texttt{Revoke\_\allowbreak{}Old\_\allowbreak{}Secret} emits \emph{two} facts, and both gate punishment: the persistent \texttt{!RevokedSecret} (dashed, checked but never consumed) and the linear \texttt{RevokedCommitmentUnspent} (solid, consumed once). Gating on the persistent fact alone is the defect of Section~\ref{par:ln:singlespend}. Cooperative and unilateral closes end in settlement; punishment terminates in \texttt{AllFundsTo}. Grace-period and pending-publish paths, and the counterparty's instant output on a unilateral close, are elided.
+  In the completion-aware model \texttt{Update\_\allowbreak{}State} has a twin \texttt{Update\_\allowbreak{}State\_\allowbreak{}HTLC} that serves an HTLC request, \texttt{Revoke\_\allowbreak{}Old\_\allowbreak{}Secret} also emits \texttt{!UpdateDone}, and every publication consumes the linear funding output \texttt{FundingUnspent} (Section~\ref{sec:ln:channels}).}
+  \label{fig:ln:lifecycle}
+\end{figure}
+
+\subsubsection{The Transactions}\label{sec:ln:transactions}
+Although we abstract it away in our model, one should keep in mind the shape of the transaction in the Lightning Network. Figure~\ref{fig:ln:transaction} gives the shape of the commitment transaction held by Alice in an Alice-Bob Channel. This transaction notably enables unilateral closing. It connects the parts in our rules to the real protocol.
+
+
+Outputs \txout{3} and \txout{4} enable the simple redistribution of the common fund between Alice and Bob, while Outputs \txout{1} and \txout{2} lock the fund of in-flight payment specific to the Lightning Network.
+
+The model does not represent the outputs themselves: a commitment is the term \code{<'commit', ptr, $A, $B, n, h(s)>}, and an HTLC is tied to a commitment only through the channel update that carries it (Section~\ref{sec:ln:htlcupd}).
+
+\begin{figure}[t]
+  \centering
+  \includegraphics[width=0.8\columnwidth,trim={14pt 1pt 6pt 17pt},clip]{mainmatter/6/figures/fig2_transaction.pdf}
+  \caption{Model of the Transaction held by $A$, where the CSV is set to $l$, and the timeout (CLTV) of the $k$\textsuperscript{th} HTLC is set to height $h_k$ for the \texttt{Offered} and \texttt{Received} outputs; similarly $prk_k$ is the corresponding pre-image of the payment hash; $\rightarrow$ denotes the punishment path; and \txout{1} refers to an output. }
+  \label{fig:ln:transaction}
+\end{figure}
+
+The figure also illustrates the punishment mechanism: unlike Bob's Output~\txout{3}, Alice needs to wait for a relative time-lock (CSV; Common abbreviation for the \texttt{CheckSequenceVerify} opcode) before redeeming Output~\txout{4}. That gives Bob the opportunity to redeem Output~\txout{4} using Alice's \emph{revocation key} ($rk_A$). This revocation key is initially hidden from Bob. Alice only releases as a proof she will not use a given state. This mechanism enables declaring states as ``old''.
+
+Figure~\ref{fig:ln:transaction} also describes the local mechanism for in-flight payments. Output~\txout{1} (resp.~\txout{2}) capture in-flight funds flowing towards Bob (resp.\ Alice). Besides the punishment mentioned above, these outputs are further governed by \emph{payment hashes} and a timeout. To \emph{fulfill} an in-flight transfer, the receiver (Bob in Output~\txout{1}'s case) needs the pre-image of the payment hash associated with that transfer. To prevent funds from being locked up, the output effectively reverts to a regular output once a block height is reached (e.g., $h_i$ in \txout{1}'s case). Real-world Lightning Network uses a two staged system to separate the CLTV and CSV. Our model collapses this complexity into what is shown in Figure~\ref{fig:ln:transaction}.
+
+
+\subsubsection{The Protocol}\label{sec:ln:protocol}
+The lifecycle of a channel has five phases: opening, update, revocation, closing, and punishment, which correspond, left to right, to Figure~\ref{fig:ln:lifecycle}.
+
+
+
+\paragraph{Opening}
+The opening phase aims to establish a first committed state and the common fund; in that order to prevent griefing attacks. After an unmodeled negotiation for the inputs of the common fund, Alice and Bob each sample a random revocation key ($rk_A^0$ and $rk_B^0$ respectively) and exchange their hashes. Relying on SegWit~\citep{bip141}, both parties can compute the common fund TXID and exchange the various signatures needed to spend it: it will be a multisig~\citep{bip11} transaction locked by both party. For instance, Bob signs the various outputs of Figure~\ref{fig:ln:transaction} (modeled in \tamarin{} as a single signature of the whole transaction). Then, the witnesses for the common fund are exchanged and it is published. Once on chain, the channel is ready.
+
+\paragraph{Update}
+Updating involves setting up a new state then revoking the old one. The party first commits to a new state via the same mechanism as in the opening phase: sampling revocation keys ($rk_A^n$ and $rk_B^n$ respectively for the $n$\textsuperscript{th} state); exchanging their hashes; exchanging the signatures. Only then do they revoke the old state (here the $n-1$\textsuperscript{th} state) by disclosing to the other party their revocation keys (e.g., $A$ sends $rk_A^{n-1}$ to $B$).
+
+
+If the steps were reversed, the party would have nothing to publish. The old state would be revoked, and the new one would not be signed. It could not close the channel if the counterparty stopped responding.
+An HTLC step goes through exactly this sequence: in our model it takes effect only after the revocation of the old state (Section~\ref{sec:ln:htlcupd}).
+
+
+\paragraph{Revocation}
+A state is retired by handing its revocation key to the counterparty: Alice revokes state $n$ by giving $rk_A^n$ to Bob. The key is useless unless Alice later publishes that state, at which point it lets Bob take the whole channel balance. Revoking is therefore a proof of honesty, as publishing that old state could then result in punishment. Thus, updating a state is done via committing to a new state by both parties, then revoking the previous state.
+
+\paragraph{Closing}
+A channel can close in two ways. In the \emph{cooperative} close, the parties sign one transaction together. This transaction sends the final balance directly to their wallets. Only one on-chain transaction is needed. There are no scripts and no delay. This is the cheapest outcome for both. In unilateral closing, either party can close. One party publishes its current commitment alone. The publisher's own output (out.~\txout{4}) is restricted by the CSV delay and by the revocation path. The party cannot spend its own output until the CSV delay ends. During that window, the counterparty can take it outright if the published state was revoked. The counterparty's (out.~\txout{3}) is spendable immediately. Therefore, unilateral Closing disadvantages the publisher and favours the counterparty. This creates a punishment window, which is why an honest party closes unilaterally only when its counterparty has stopped responding.
+
+\paragraph{Punishment}\label{sec:ln:punish}
+If an old state is published on the blockchain by one party (i.e., a state whose revocation key is known to counter-party), the counterparty can defend themselves using the punishment paths shown in Figure~\ref{fig:ln:transaction}. Punishment works as an \emph{active} defense: the defender must act (i.e., notice the fraud; send the punishment transaction; and wait for it to be accepted) within the window given by the CSV. Failure to react makes the protocol trivially insecure~\citep{mccorry2019}.
+
+This is why our model must encode \emph{liveness}: no agent can be forcibly put offline.
+~
+We do so with the restriction \code{PunishmentLiveness}: an honest counterparty punishes a revoked publication before its maturity block. It is one of three fairness assumptions enabled by the flag \code{LIVENESS} (Section~\ref{sec:ln:threat}); the safety results do not depend on them.
+
+
+% ----------------------------------------------------------------------
+\begin{figure}[t]
+  \centering
+  \subfigure[Successful three-hop payment\label{fig:ln:payment}]{%
+    \parbox{\columnwidth}{\centering
+    \includegraphics[width=0.8\columnwidth,trim={0 3pt 0 1pt},clip]{mainmatter/6/figures/fig3a_payment.pdf}\\
+    \footnotesize Amounts decrease $5\to4\to3$; each one-unit drop is that intermediary's fee. Deadlines decrease $3t > 2t > t$, so every forwarder can redeem its incoming HTLC before its outgoing one expires. }}\\[2pt]
+  \subfigure[Griefing\label{fig:ln:griefing}]{%
+    \parbox{\columnwidth}{\centering\footnotesize
+    HTLCs are locked as in Figure~\ref{fig:ln:payment}; Dave then never releases $x$, so every HTLC runs to its deadline.\\
+    \includegraphics[width=0.8\columnwidth,trim={0 7pt 0 0},clip]{mainmatter/6/figures/fig3b_griefing.pdf}\\
+    Each window strictly contains the next, so a forwarder always redeems its incoming HTLC before its outgoing one expires. Capital is locked for the full window and the payment fails, but the nested deadlines $t < 2t < 3t$ mean every honest party is refunded: this is a denial of service, not a loss of funds (\texttt{Loss\_\allowbreak{}Requires\_\allowbreak{}Inaction}).}}
+  \caption{In-flight Payments}
+  \label{fig:ln:inflight}
+\end{figure}
+
+\subsection{Multi-hop HTLC Routing}\label{sec:ln:routing}
+
+When the sender and recipients do \emph{not} share a direct channel, the payment is routed through intermediaries along the path as in Figure~\ref{fig:ln:inflight}: it is a \emph{multi-hop} payment. Because intermediaries are untrusted, each hop relay in an HTLC is conditioned on a single shared secret, the \emph{payment hash}. As a result, the payment either completes along the entire path or fails. Furthermore, to provide incentive, the intermediaries are rewarded with a routing fee.
+
+\begin{example}[Path]\label{ex:ln:path}
+We will use the running example where $S$ sends money to $R$ with the following path:
+\begin{equation}\label{eq:ln:path}
+  S \to F_1 \to \cdots \to F_n \to R
+\end{equation}
+\end{example}
+
+\paragraph{Locking}
+For this, the receiver ($R$ in Example~\ref{ex:ln:path}) generates a preimage $x$ and sends an invoice to the sender ($S$) containing the hash $y = H(x)$ and the requested amount $v$, keeping $x$ strictly secret; the sender adds an HTLC to its channel with $F_1$ locking funds $v_0$ on that channel conditional on $y$ before the deadline $d_0$, and after $d_0$ the payer may reclaim it. The condition to unlock funds is to provide the preimage $x'$ with $H(x') = y$ before the deadline (as in Figure~\ref{fig:ln:transaction}); This moves forward with each forwarder locking funds with the routing fee $v_{k-1} - v_k$ given to forwarder $F_k$. Each HTLC uses the same hash but with a decreasing deadline and funds.
+\begin{align}
+  v_0 > v_1 > \cdots > v_n = v \label{eq:ln:amounts}\\
+  d_0 > d_1 > \cdots > d_n \label{eq:ln:deadlines}
+\end{align}
+
+
+At this steps fund are still locked by the payment hash; they have not moved yet. Each HTLC becomes an additional conditional output in the two parties' current commitment transaction, as explained in Section~\ref{sec:ln:channel}.
+It becomes binding only once the channel update that adds it has completed; in our model the next hop can forward only after that (Section~\ref{sec:ln:htlcupd}).
+The intermediaries $F_i$ can safely lock funds, since an incoming HTLC has a larger amount and has a later deadline. If the outgoing HTLC is claimed, $F_i$ learns $x$ and still has time to unlock the incoming funds, keeping the difference as its fee.
+
+\paragraph{Release round}
+In the redeem round, the receiver reveals $x$, the preimage, to the last forwarder to claim the final HTLC. Since every HTLC has the same preimage, each intermediary claims on its incoming channel using the same $x$, each learning $x$ when the next hop claims from it. To claim $v_{n-1}$ from $F_{n-1}$, $F_n$ provides the secret $x$ for its incoming HTLC, and it keeps the $v_{n-1} - v_n$ as a fee. The preimage thus propagates backward hop by hop until the sender HTLC is settled. If any party in between fails to forward it and the timelock expires, the funds return to the party that locked them. If honest forwarders submit their claims on time, everyone gets paid; otherwise, no one does.
+
+\begin{remark}[Claiming and Liveness]\label{rmk:ln:claim}
+Claiming can happen by mutual negotiation or by unilateral closing. Notably, unilateral closing also publish $x$ as it is leaked by the closing transactions redeeming the HTLC.
+\end{remark}
+
+\begin{remark}[Decreasing deadlines and Liveness]\label{rmk:ln:deadline}
+Consider $F_i$ holding an incoming HTLC at $d_{i-1}$ and an outgoing HTLC at $d_i$. If $F_{i+1}$ unilaterally claims the outgoing HTLC at $d_i$, $F_i$ learns $x$ as late as $d_i$ and is left the window $(d_i, d_{i-1})$ to settle its incoming HTLC. The gap between $d_{i-1}$ and $d_i$ is the CLTV delta, which is precisely the time reserved for $F_i$ to recover the funds.
+
+This means that, in case of unilateral close, forwarders need liveness in order to claim their incoming HTLC within their claim window~\citep{mccorry2019}.
+\end{remark}
+
+
+
+
+\paragraph{Why completion matters}
+Consider a forwarder $F$ whose outgoing HTLC is settled by the next hop. $F$ learns $x$ immediately, but the settle only binds $F$'s channel once the update that removes the HTLC in favour of the next hop has completed. Conversely, an add is only safe to forward once the upstream update that adds the HTLC has completed: otherwise $F$ forwards a payment that the upstream peer can still undo by publishing the previous commitment. The order ``update completes, then the step takes effect'' is therefore a security property, not an implementation detail.
+
+% ======================================================================
+\section{Symbolic Model and Notation}\label{sec:ln:symbolic}
+
+We modeled our protocol using \tamarin~\citep{meier2013tamarin}. It is symbolic tool for security-protocol analysis, which tracks a \emph{system} represented as a multiset of rewriting facts---referred to as state $S$. It evolves following user defined transition \emph{rules} of the following shape:
+\begin{equation}\label{eq:ln:rule}
+  [L] \xrightarrow{\;[A]\;} [R]
+\end{equation}
+with the premises ($L$), action facts ($A$), and conclusions ($R$).
+
+\eqref{eq:ln:rule} can be triggered when $L$ unifies with facts in $S$. It captures that $L$ should be rewritten as $R$ within $S$ while remembering the action facts $A$. \tamarin{} features linear and persistent facts; the former are consumed upon rule application, while the latter can be reused arbitrarily many times. The tool also provides built-in symbols $In()$, $Out()$ and $Fr()$ capturing respectively sending and receiving over a public (i.e., attacker controlled) channel and generating fresh and unique value (e.g., for nonces). We further use the \texttt{hashing}, \texttt{signing}, and \texttt{natural-numbers} built-ins.
+
+
+
+An execution produces a trace of action facts. Security goals are then first-order formulas over these trace, enabling security queries---queries over all traces---, and reachability queries---ensuring a certain trace exists.
+
+% ======================================================================
+\section{Formal Modeling Methodology}\label{sec:ln:method}
+
+
+
+As the Lightning Network is a very complex protocol, our model is very much split in two parts: the underlying Payment Channel protocol (Section~\ref{sec:ln:channel}) and the Routing Layer (Section~\ref{sec:ln:routing}).
+
+The two parts live in one theory and are coupled: every HTLC step of the routing layer is carried out as a channel update of the payment-channel layer and takes effect only after that update has completed (Section~\ref{sec:ln:htlcupd}).
+
+\subsection{Threat model}\label{sec:ln:threat}
+
+\tamarin{} assumes the standard Dolev-Yao adversary model~\citep{dolevyao1983}; it typically controls the whole network; it can read, modify, and inject messages of arbitrary complexity; it is however constrained to the term algebra under consideration. Such threat model is too strong for Blockchain protocols, in particular, the attacker no longer has full control over the network: 1) the blockchain grows following honest behaviour and 2) the participants can always see the blockchain and interact with it. Item~2 notably enforces the \emph{liveness} of the participant.
+The attacker can moreover compromise any party's long-term signing key with the rule \code{Compromise_Ltk}, which emits \code{LtkCompromised}; security lemmas exclude a compromise of the relevant party, usually before the event of interest. Time is a sequence of block heights: \code{Clock_Tick} emits \code{Tick(t)}, restrictions make every height occur at most once and in order (\code{TickOnce}, \code{TicksInOrder}), and an expiry can only be passed after it was reached (\code{ExpiryBlockReached}).
+
+Consequently, our model uses \tamarin{} restrictions to capture the limitation of the attacker.
+
+\paragraph{Liveness}
+
+As mentioned before, the security of the Lightning Network relies on the liveness of the agents, whether to defer cheating behaviour (Section~\ref{sec:ln:punish}) or to claim HTLCs (Remark~\ref{rmk:ln:claim}). However, a standard Dolev-Yao adversary has full control over the network. It can notably keep an agent from seeing the network (e.g., preventing it from noticing a fraud) or sending a message (e.g., sending the defending transaction), leading to trivial attacks on the Lightning Network~\citep{mccorry2019}.
+
+
+To make the model relevant, we restrict the attacker's control over the network to allow for liveness. We also rule out pathological honest behaviour. Concretely, we impose the following restrictions .
+
+
+
+
+
+\textbf{Restriction Eq.} \emph{\texttt{EQ(a,b)} is \texttt{true} iff.\ \texttt{a} and \texttt{b} unify. This enables encoding equality.}
+(\code{Equality} in the model; \code{Inequality} and \code{LessThan} encode \code{Neq} and \code{Lt} in the same way.)
+
+Besides the clock restrictions above, the model uses a small set of restrictions. \code{OneResolutionPerHTLC} lets each HTLC be resolved (redeemed or refunded) at most once per channel, \code{OneHTLCPerHashPerChannel} adds an HTLC for a hash at most once per channel, and \code{OneChannelPerPtr} makes channel identifiers unique. \code{HonestForwardBeforeExpiry} states that an honest forwarder does not forward after its incoming expiry, and \code{CheatMaturityInFuture} places the maturity of a revoked publication after the current block. One restriction is specific to the completion-aware model:
+
+\begin{spthy}
+restriction CommitOnlyWhileOpen:
+    "All ptr op n #c #i. HTLCCommitted(ptr, op, n) @ #c & FundingSpent(ptr) @ #i ==> #c < #i"
+\end{spthy}
+
+\code{Commit_HTLC_Update} (Section~\ref{sec:ln:htlcupd}) is an internal step that is enabled as soon as the update completes. Without the restriction, the model contains traces in which this step is delayed until after the channel was closed, so that an HTLC step takes effect on a channel that no longer exists. \tamarin{} finds such a trace in 23 steps; with the restriction the corresponding exists-trace lemma \code{Commit_After_Close_Witness} is falsified (Table~\ref{tab:ln:goal2}). The restriction only removes the delayed commit: effects of a step committed before the close may still happen after it.
+
+\paragraph{Liveness assumptions}
+For liveness, the configuration with the flag \code{LIVENESS} adds three fairness assumptions: cheating is punished before the punishment window closes (\code{PunishmentLiveness}), and an honest forwarder whose downstream settle was committed gets its upstream settle committed before the incoming expiry (\code{ForwarderCollectsInTime}), or, if no downstream settle was committed, gets its outgoing fail committed in time (\code{ForwarderRefundsInTime}). Both forwarder assumptions are stated on \emph{committed} steps, so they assume that the channel peer takes part in the update:
+
+\begin{spthy}
+restriction ForwarderCollectsInTime:
+    "All P Prev Next pin pout y %tIn %tOut %b nOut #f #e #i #k.
+        HTLCForwarded(P, Prev, Next, pin, pout, y) @ #f
+      & ForwardExpiries(pin, pout, y, %tIn, %tOut) @ #e
+      & HTLCCommitted(pout, <'settle', y>, nOut) @ #i & #i < #k
+      & Tick(%b) @ #k & %tIn << %b & #f < #k
+      & not (Ex #c. LtkCompromised(P) @ #c & #c < #k)
+     ==> Ex nIn #l. HTLCCommitted(pin, <'settle', y>, nIn) @ #l & #l < #k"
+\end{spthy}
+
+Following \citet{backes2017}, we treat these as explicit assumptions and not as results. They are the formal counterpart of Remark~\ref{rmk:ln:claim} and Remark~\ref{rmk:ln:deadline}.
+
+% ----------------------------------------------------------------------
+\subsection{Structural Limitations}\label{sec:ln:limits}
+
+
+
+The Lightning Network is a complex protocol. Verifying it as a single monolithic block quickly hits scalability problems with verification tools~\citep{grundmann2026}, \tamarin{} is no exception.
+
+
+The completion-aware model is a single theory. Its cost is paid in loading time and memory, not in a split of the model: \tamarin{}'s precomputation alone takes about 2 minutes and 7.8\,GB (Section~\ref{sec:ln:engineering}). It has the following limitations.
+
+\paragraph{One HTLC per channel at a time}
+The channel's \code{Mutex} allows one HTLC in flight per channel, and \code{OneHTLCPerHashPerChannel} allows one HTLC per hash per channel. Real channels carry many concurrent HTLCs; supporting them requires a request identifier carried through \code{UpdateFor}, \code{ChannelUpdateFor}, \code{InFlight} and \code{HTLCCommitted}, and is future work.
+
+\paragraph{Balances are not tied to HTLC amounts}
+\code{Update_State_HTLC}, like the plain update, takes the new balances from the network. The model proves the order of events (a step takes effect only after a completed update), not that the update moves funds by the HTLC amount.
+
+\paragraph{Liveness assumes cooperative updates}
+The fairness assumptions require a \emph{committed} settle or fail before the incoming expiry. A commit needs a channel update, which is impossible after the channel was closed. The liveness lemmas therefore exclude traces in which a channel with a pending forwarded HTLC is closed and time passes the expiry, and they say nothing about resolving HTLCs on chain. The safety results do not depend on these assumptions.
+
+\paragraph{Symbolic abstraction}
+As in all symbolic analyses, cryptography is perfect, transaction scripts are abstracted into rules, fees and amounts are natural numbers without overflow, and the attacker's power over the chain is limited to what the rules allow (no reorganisations, no mempool games).
+
+% ======================================================================
+\section{Verification of the Model}\label{sec:ln:verif}
+
+
+
+\subsection{The Core Model}\label{sec:ln:core}
+
+
+
+The model consists of a channel layer and an HTLC layer in one theory, \code{lightningupd.spthy}, which includes the rules of \code{modelupd.spthy} and the lemmas of \code{lemmasupd.spthy}.
+
+\subsubsection{Payment Channels}\label{sec:ln:channels}
+
+
+
+A channel is identified by a fresh pointer \code{ptr} to its founding transaction. Effectively our models tracks two \emph{mirror} facts about this channel: \code{StateA} and \code{StateB}, one held by each party, each carrying the two balances (\code{fA},\code{fB}), a state index \code{n} and that party's own \emph{revocation secret} together with the corresponding signed commitment.
+Opening is a signed proposal and acknowledgement, after which each party signs its initial commitment and both lock funds (\code{Lock_Funds_And_Open}).
+
+The heart of the model is the \emph{update dance}: commit a new state first, then revoke the old one. \code{Update_State} samples the next state index and both fresh revocation secrets, reads the two current mirrors and the new balances from the environment, and produces two \emph{pending} mirrors without destroying anything.
+It also labels the update with \code{UpdateFrom(ptr, n_old)}, the state it starts from (Section~\ref{sec:ln:structure}).
+
+\begin{spthy}
+rule Update_State:
+    let newCommitA = <'commit', ptr, $A, $B, ~n_new, h(~sAnew)>
+        newCommitB = <'commit', ptr, $B, $A, ~n_new, h(~sBnew)>
+        sigAnew    = sign(newCommitA, ltkA)
+        sigBnew    = sign(newCommitB, ltkB)
+    in
+    [ Fr(~n_new), Fr(~sAnew), Fr(~sBnew),
+      !Ltk($A, ltkA), !Ltk($B, ltkB),
+      StateA($A, $B, ptr, n_old, sAold, oldCommitA, fA, fB),
+      StateB($A, $B, ptr, n_old, sBold, oldCommitB, fA, fB),
+      In(<fA_new, fB_new>) ]
+    --[ NewStateBuilt($A, $B, ptr, ~n_new, fA_new, fB_new),
+        UpdateFrom(ptr, n_old) ]->
+    [ PendingA($A, $B, ptr, n_old, sAold, oldCommitA,
+               ~n_new, ~sAnew, newCommitA, sigAnew, fA_new, fB_new),
+      PendingB($A, $B, ptr, n_old, sBold, oldCommitB,
+               ~n_new, ~sBnew, newCommitB, sigBnew, fA_new, fB_new) ]
+\end{spthy}
+
+Only afterwards does \code{Revoke_Old_Secret} supersede the old state: it consumes the two pending mirrors, installs them as the new state, and, crucially, publishes the \emph{old} revocation secrets, and records the completed update as the persistent fact \code{!UpdateDone(ptr, n_new)}.
+
+
+\begin{spthy}
+rule Revoke_Old_Secret:
+    [ PendingA($A, $B, ptr, n_old, sAold, oldCommitA,
+               n_new, sAnew, newCommitA, sigAnew, fA_new, fB_new),
+      PendingB($A, $B, ptr, n_old, sBold, oldCommitB,
+               n_new, sBnew, newCommitB, sigBnew, fA_new, fB_new),
+      !Pk($A, pkA), !Pk($B, pkB) ]
+    --[ StateUpdate($A, $B, ptr, n_new),
+        Revoke($A, n_old, sAold),
+        Revoke($B, n_old, sBold),
+        Eq(verify(sigAnew, newCommitA, pkA), true),
+        Eq(verify(sigBnew, newCommitB, pkB), true) ]->
+    [ StateA($A, $B, ptr, n_new, sAnew, newCommitA, fA_new, fB_new),
+      StateB($A, $B, ptr, n_new, sBnew, newCommitB, fA_new, fB_new),
+      !RevokedSecret($A, n_old, sAold, oldCommitA),
+      !RevokedSecret($B, n_old, sBold, oldCommitB),
+      RevokedCommitmentUnspent(ptr, $A, $B, n_old, oldCommitA),
+      RevokedCommitmentUnspent(ptr, $B, $A, n_old, oldCommitB),
+      !UpdateDone(ptr, n_new) ]
+\end{spthy}
+
+Two details deserve emphasis. First, the signature checks of Section~\ref{sec:ln:channel} are compiled into the trace constraint \code{Eq(verify(sigAnew,newCommitA,pkA),true)}; a Tamarin rule cannot fail, so Restriction~Eq turns these action facts into hard prerequisites. Second, the old revocation secret becomes \emph{persistent} knowledge (\code{!RevokedSecret}), while the old commitment's spend becomes a \emph{linear} one-shot token (\code{RevokedCommitmentUnspent}). This keeps the secret available for later punishment while guaranteeing a given revoked commitment is spent at most once, following the single-spend discipline of Section~\ref{par:ln:singlespend}. The order---commit, then revoke---is what protects a party that aborts mid-update: the old state is never revoked until a fully signed new one exists.
+
+The remaining phases reuse the same facts, so we give only the closing path here and trust the pattern carries over. \code{Lock_Funds_And_Open} mints the two mirrors together with the persistent \code{!ChannelConnect} and~ the channel's \code{Mutex(ptr)} and the linear funding output \code{FundingUnspent(ptr)}. A unilateral close spends the current mirror: \code{Publish_Current_A} turns \code{StateA} into an \code{OnChainDelayed} and an \code{OnChainInstant} output, and spends the funding output,
+
+\begin{spthy}
+rule Publish_Current_A:
+    [ StateA($A, $B, ptr, n, sA, <'commit', ptr, $A, $B, n, hA>, fA, fB), !ValidOnChain(ptr), FundingUnspent(ptr) ]
+    --[ FundingSpent(ptr),
+        Publish($A, n, <'commit', ptr, $A, $B, n, hA>),
+        PublishState($A, n),
+        OnChainDelayedProduce($A, n),
+        OnChainInstantProduce($B, n) ]->
+    [ OnChainDelayed($A, n, <'commit', ptr, $A, $B, n, hA>),
+      OnChainInstant($B, n, <'commit', ptr, $A, $B, n, hA>) ]
+\end{spthy}
+\begin{spthy}
+rule Claim_Funds_A:
+    [ OnChainDelayed($A, n, txContent) ]
+    --[ ClaimFunds($A, n), CSVPassed($A, n), SettledTx($A, txContent) ]->
+    [ FundsTo($A, n) ]
+\end{spthy}
+notably the \code{CSVPassed} action lets us capture that time has passed.
+
+A cooperative close (\code{Honest_Close}) signs one shared settlement transaction instead, and punishment (\code{Publish_Revoked_A} consuming \code{RevokedCommitmentUnspent}, then~ \code{Punish_A}) transfers the whole channel to the honest party.
+Every way of putting a commitment on chain (current, pending or revoked state of either party, and cooperative close) consumes \code{FundingUnspent(ptr)} and emits \code{FundingSpent(ptr)}. If the counterparty does not punish before the maturity block of a revoked publication, the cheater can claim its output (\code{Claim_Revoked}); \code{PunishmentLiveness} excludes this for an honest counterparty.
+
+
+
+
+\subsubsection{Lightning Network routing}\label{sec:ln:routingmodel}
+The routing layer of Section~\ref{sec:ln:routing} is a chain of HTLC offers in the forward direction and of fulfills in the backward one, and our model gives each direction its own fact. Forward obligations travel as~ \tc{Route(\$Prev, \$Me, ptrIn, y, \%v, \%t)}, which also carries the amount and the expiry; once an HTLC is fulfilled, the preimage travels back as~ \code{Fulfilled(ptr, x)}. The~ channel's \code{Mutex(ptr)} is a per-channel lock: it is consumed whenever an HTLC is added,~and returned only after a committed settle or fail, so no two forwardings can race on the same channel.
+
+The core of the model is the generic forwarding rule, one rule for any number of hops.
+
+
+\begin{spthy}
+rule Forward_HTLC:
+    [ Route($Prev, $Me, ptrIn, y, %vIn, %tIn),
+      !ChannelConnect(ptrOut, $Me, $Next),
+      Mutex(ptrOut),
+      In(%vOut), In(%tOut) ]
+    --[ HTLCForwarded($Me, $Prev, $Next, ptrIn, ptrOut, y),
+        HTLCAdded(ptrOut, y),
+        HTLCAmount(ptrOut, y, %vOut),
+        ForwardAmounts(ptrIn, ptrOut, y, %vIn, %vOut),
+        HTLCExpiry(ptrOut, y, %tOut),
+        ForwardExpiries(ptrIn, ptrOut, y, %tIn, %tOut),
+        Lt(%tOut, %tIn),
+        FeeCharged($Me, y, %vIn, %vOut),
+        Lt(%vOut, %vIn),
+        Neq(ptrIn, ptrOut), Neq($Prev, $Me), Neq($Me, $Next) ]->
+    [ IntermediaryPending($Me, $Prev, $Next, ptrIn, ptrOut, y, %vIn, %vOut, %tOut),
+      AwaitRoute($Me, $Next, ptrOut, y, %vOut, %tOut), UpdateFor(ptrOut, <'add', y>),
+      !RouteInfo($Me, $Next, ptrOut, y) ]
+\end{spthy}
+
+The premise~ \code{Route} of the incoming channel is consumed and an add request \code{UpdateFor(ptrOut, <'add', y>)} is produced; the outgoing \code{Route} exists only after that update has been committed (\code{Add_Committed}, Section~\ref{sec:ln:htlcupd}). \code{Forward_HTLC} advances the payment one hop on the forward path, spending the~ lock of the outgoing channel, \code{Mutex(ptrOut)}.
+~
+The incoming amount and expiry come with \code{Route}; the outgoing amount and expiry are chosen by the environment and constrained by \tc{Lt(\%vOut, \%vIn)} and \tc{Lt(\%tOut, \%tIn)}, so amounts and deadlines decrease along the path as in \eqref{eq:ln:amounts} and \eqref{eq:ln:deadlines}; the fee is the difference, recorded in \tc{FeeCharged(\$Me, y, \%vIn, \%vOut)}.
+The \code{Neq} action facts keep the three parties and the two channels distinct.
+
+
+The settle round runs in the other direction on separate facts. \code{Receiver_Create_Invoice} mints the invoice and keeps the preimage private in \code{ReceiverInv}; \code{Receiver_Fulfill_HTLC} reveals it, checked by the constraint \code{Eq(h(x),y)}, and requests a settle \code{UpdateFor(ptrIn, <'settle', h(x)>)}. \code{Intermediary_Settle} then consumes~\code{IntermediaryPending} and a~ \code{Fulfilled(ptrOut, x)} to request the settle one hop upstream, recording \code{FeeEarned} when the intermediary actually collects; \code{Sender_Settle} finally closes the payment with~ \code{SenderSettled}.
+
+
+Finally, the model lets a payment fail without punishment.~ Once the clock has passed the HTLC's expiry, \code{Sender_Timeout_Refund} and \code{Intermediary_Timeout_Refund} consume the corresponding pending state to return funds (recording \code{Refunded}) and request a fail \code{UpdateFor(ptr, <'fail', y>)}. The complementarity of claiming and refunding is pinned down by the restrictions of the theory, e.g.~ \code{OneResolutionPerHTLC} and, for liveness, \code{ForwarderCollectsInTime} and \code{ForwarderRefundsInTime}, which encode the liveness requirement of Remark~\ref{rmk:ln:claim} on committed steps.
+
+
+\subsubsection{HTLC Steps as Channel Updates}\label{sec:ln:htlcupd}
+An HTLC step does not produce its effect directly. It produces a request \code{UpdateFor(ptr, op)} with \code{op} one of \code{<'add', y>}, \code{<'settle', h(x)>} or \code{<'fail', y>}. For example, the sender's offer locks the channel's \code{Mutex} and requests an add:
+
+\begin{spthy}
+rule Sender_Offer_HTLC:
+    ...
+    [ SenderPending($Sender, $Forward1, $Receiver, ptrSF, y, %t),
+      AwaitRoute($Sender, $Forward1, ptrSF, y, %v1, %t), UpdateFor(ptrSF, <'add', y>),
+      !RouteInfo($Sender, $Forward1, ptrSF, y) ]
+\end{spthy}
+
+A dedicated update rule serves such a request. It is the plain update rule plus the request, and it records the operation as in flight for the new update number:
+
+\begin{spthy}
+rule Update_State_HTLC:
+    ...
+    [ Fr(~n_new), Fr(~sAnew), Fr(~sBnew),
+      !Ltk($A, ltkA), !Ltk($B, ltkB),
+      StateA($A, $B, ptr, n_old, sAold, oldCommitA, fA, fB),
+      StateB($A, $B, ptr, n_old, sBold, oldCommitB, fA, fB),
+      In(<fA_new, fB_new>), UpdateFor(ptr, op) ]
+    --[ NewStateBuilt($A, $B, ptr, ~n_new, fA_new, fB_new),
+        ChannelUpdateFor(ptr, op, ~n_new),
+        UpdateFrom(ptr, n_old) ]->
+    [ PendingA($A, $B, ptr, n_old, sAold, oldCommitA,
+               ~n_new, ~sAnew, newCommitA, sigAnew, fA_new, fB_new),
+      PendingB($A, $B, ptr, n_old, sBold, oldCommitB,
+               ~n_new, ~sBnew, newCommitB, sigBnew, fA_new, fB_new),
+      InFlight(ptr, ~n_new, op) ]
+\end{spthy}
+
+The operation is committed only once the update is done (\code{!UpdateDone} from \code{Revoke_Old_Secret}), and the committed operation enables its effect:
+
+\begin{spthy}
+rule Commit_HTLC_Update:
+    [ InFlight(ptr, n, op), !UpdateDone(ptr, n) ]
+    --[ HTLCCommitted(ptr, op, n) ]->
+    [ Committed(ptr, op) ]
+
+rule Add_Committed:
+    [ AwaitRoute(P, N, ptr, y, %v, %t), Committed(ptr, <'add', y>) ]
+    --[ RouteMade(ptr, y, %v) ]-> [ Route(P, N, ptr, y, %v, %t) ]
+
+rule Settle_Committed:
+    [ AwaitFulfilled(ptr, x), Committed(ptr, <'settle', h(x)>) ]
+    --[ MutexReleased(ptr), FulfilledOut(ptr, x) ]-> [ Fulfilled(ptr, x), Mutex(ptr) ]
+
+rule Fail_Committed:
+    [ Committed(ptr, <'fail', y>) ]
+    --[ MutexReleased(ptr) ]-> [ Mutex(ptr) ]
+\end{spthy}
+
+Figure~\ref{fig:ln:htlclife} shows the resulting life cycle of one HTLC step. A forwarder can only forward after \code{Route} exists, that is, after the incoming add was committed; a sender or forwarder only settles upstream after \code{Fulfilled}, that is, after the downstream settle was committed; and the channel's \code{Mutex} returns only after a committed settle or fail.
+
+\begin{figure}[t]
+\centering
+
+\begin{tikzpicture}[font=\scriptsize,
+  rl/.style={draw,rounded corners=1pt,fill=blue!6,minimum height=5mm,inner sep=2pt},
+  ft/.style={draw,ellipse,inner sep=1pt,minimum height=4.5mm},
+  ar/.style={-{Stealth[length=1.6mm]}}, node distance=3.2mm and 3mm]
+\node[rl] (req) {HTLC step};
+\node[ft,right=of req] (uf) {\texttt{UpdateFor}};
+\node[rl,right=of uf] (us) {\texttt{Update\_\allowbreak{}State\_\allowbreak{}HTLC}};
+\node[ft,below=of us] (if) {\texttt{InFlight}};
+\node[ft,left=of if] (pd) {\texttt{Pending[AB]}};
+\node[rl,below=of pd] (rv) {\texttt{Revoke\_\allowbreak{}Old\_\allowbreak{}Secret}};
+\node[ft,right=of rv] (ud) {\texttt{!UpdateDone}};
+\node[rl,below=of ud] (cm) {\texttt{Commit\_\allowbreak{}HTLC\_\allowbreak{}Update}};
+\node[ft,left=of cm] (co) {\texttt{Committed}};
+\node[rl,below=of co,xshift=-10mm] (eff) {\texttt{Add/Settle/Fail\_\allowbreak{}Committed}};
+\node[ft,right=of eff] (ef) {\texttt{Route}, \texttt{Fulfilled}, \texttt{Mutex}};
+\draw[ar] (req)--(uf); \draw[ar] (uf)--(us); \draw[ar] (us)--(if); \draw[ar] (us)--(pd);
+\draw[ar] (pd)--(rv); \draw[ar] (rv)--(ud); \draw[ar] (ud)--(cm); \draw[ar] (if.east) to[bend left=35] (cm.east);
+\draw[ar] (cm)--(co); \draw[ar] (co)--(eff); \draw[ar] (eff)--(ef);
+\end{tikzpicture}
+\caption{Life cycle of an HTLC step in the completion-aware model. Boxes are rules, ellipses are facts. The step's effect (a route, a fulfilled preimage for the upstream settle, or the released mutex) exists only after the channel update that carries it has been revoked and committed.}
+\label{fig:ln:htlclife}
+\end{figure}
+
+\subsubsection{Interactions with the Blockchain}\label{sec:ln:blockchain}
+
+
+\paragraph{The single-spend discipline on the funding output}
+Several publication rules consume only one party's state; for instance \code{Publish_Current_A} consumes \code{StateA} but leaves \code{StateB}. Hence the state facts alone do not prevent both parties from publishing. The lemma \code{No_Double_Publish} (at most one commitment of a channel reaches the chain) holds because every publication consumes the linear \code{FundingUnspent(ptr)}. A mutation experiment confirms that this constraint is the reason (Section~\ref{sec:ln:structure}).
+
+% ----------------------------------------------------------------------
+\subsection{Verified Lemmas}\label{sec:ln:verified}
+
+
+
+
+
+
+
+
+All lemmas are stated in the single theory \code{lightningupd.spthy}. A full \code{--prove} does not finish, so each lemma runs in its own \tamarin{} call (Section~\ref{sec:ln:engineering}); lemmas that need the fairness assumptions run with \code{-D=LIVENESS}. Table~\ref{tab:ln:summary} summarises the results.
+
+\begin{table}[t]
+\centering
+\caption{Summary of results. ``Mac'' is \tamarin{} 1.12.0 with \maude{} 3.5.1, ``server'' is \tamarin{} 1.10.}
+\label{tab:ln:summary}
+\footnotesize
+\begin{tabular}{@{}L{3.1cm}rL{3.4cm}@{}}
+\toprule
+Group & Lemmas & Result\\
+\midrule
+Correspondence and witnesses & 12 & 11 verified, 1 falsified as expected (both; \texttt{Second\_\allowbreak{}HTLC\_\allowbreak{}Same\_\allowbreak{}Channel} server only)\\
+Helper lemmas & 5 & verified (both)\\
+Safety & 50 & verified (both)\\
+Channel structure & 3 + mutant & verified, mutant falsified as expected (server)\\
+Liveness (\texttt{-D=LIVENESS}) & 16 & 15 verified, 1 falsified as expected (server)\\
+Open & 1 & \texttt{Liveness\_\allowbreak{}Collect\_\allowbreak{}Witness} times out\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+
+
+Our model includes the value of each HTLC and the fee at each hop.
+
+Amounts are \texttt{natural-numbers} terms, and each forwarding rule takes its outgoing amount~~ from the network (\tc{In(\%vOut)}), constrained only by \tc{Lt(\%vOut, \%vIn)}; the fee is the difference of the two amounts. The fee is a per-hop quantity rather than Lightning's \texttt{base\_\allowbreak{}fee + fee\_\allowbreak{}rate} formula. We can not prove anything about fee policy.
+
+
+Fees are charged and earned by two separate events. \code{FeeCharged} is emitted when a forwarder locks its outgoing HTLC; \code{FeeEarned} is emitted only when it later claims its incoming one.
+
+\code{Fee_Is_Amount_Difference} and \code{Fee_Only_On_Successful_Forward} state that an earned fee is the difference between the incoming and the outgoing amount, and that it is earned only after the outgoing HTLC was redeemed.
+
+We skip three things deliberately.~ \code{Forward_HTLC} has no \code{Wallet} premise. So, a channel can carry any amount, so a forward never fails for lack of funds. The linear fact~ \code{Mutex(ptr)} is spent on each added HTLC. Therefore, a channel holds no more than one HTLC at a time. We also did not include onion routing. Each intermediary knows the full path explicitly~ (\code{!RouteInfo}). So, no claims about hiding who pays whom are made.~ \code{StateA} and \code{StateB} carry a state index and a revocation secret, not the output structure from Figure~\ref{fig:ln:transaction}. The two-stage HTLC claim becomes a single transition. The second stage adds a CSV delay and a revocation path. These are already enforced by \code{Publish_Current} and \code{Claim_Funds}.
+Finally, \code{Update_State_HTLC} takes the new balances from the network, so the balances of a channel are not tied to the HTLC amounts (Section~\ref{sec:ln:limits}).
+
+
+
+\paragraph{The Linear Single-Spend Discipline}\label{par:ln:singlespend}
+We enforce the no-double-spend rule using linear facts. As mentioned before in Section~\ref{sec:ln:symbolic}, a persistent fact $!F()$ is checked by a rule but not consumed, whereas a linear fact $F()$ is removed from the state when the rule fires.
+
+In the Lightning network, the revocation secret is persistent knowledge (\code{!RevokedSecret}), and the revoked commitment output is a linear one-shot token (\code{RevokedCommitmentUnspent}), consumed when that state is published. Initially, the punishment rule only needed one thing to trigger: the persistent revocation secret alone.
+
+
+Here, punishment is gated only by persistent \code{!RevokedSecret}, the rule can fire again and again for the same revoked state. If a party cheats, it lets the honest party take the channel funds many times. Lemmas like \code{No_Punishment_Without_Cheating} still pass, because a cheat is still required. What they miss is that punishment should happen only once. To fix this issue, we split it into two separate rules: \code{Revoke_Old_Secret} still stores the secret as persistent \code{!RevokedSecret}. It also creates a linear token \code{RevokedCommitmentUnspent}.
+
+
+\code{Publish_Revoked} must consume that token, so the same revoked commitment can be punished only once:
+
+\begin{spthy}
+rule Publish_Revoked_A:
+    [ !ChannelRecord(ptr, $A, $B),
+      !ValidOnChain(ptr), FundingUnspent(ptr),
+      !RevokedSecret($A, n_old, sAold, oldCommitA)[no_precomp],
+      RevokedCommitmentUnspent(ptr, $A, $B, n_old, oldCommitA)[no_precomp],
+      Fr(~tx), In(%m) ]
+    --[ FundingSpent(ptr),
+        PublishRevoked($A, n_old, oldCommitA),
+        Cheat($A, n_old),
+        CheatMaturity($A, $B, ~tx, %m),
+        OnChainDelayedProduce($A, n_old) ]->
+    [ OnChainCheat($A, $B, n_old, oldCommitA, ~tx),
+      RevealedSecret($A, n_old, sAold, oldCommitA, ~tx),
+      RevokedDelayed($A, n_old, oldCommitA, ~tx, %m) ]
+\end{spthy}
+
+Persistent knowledge of the revocation secret is retained via \code{!RevokedSecret}. Only spending the funds is linear.
+
+The same critical flaw we found in our initial model of the routing layer. With \code{!ChannelConnect}, one channel could add unboundedly many HTLCs on the same output. We fixed it by adding~ \code{Mutex(ptr)}. \code{Lock_Funds_And_Open} produced it once the channel is open and consumed when an HTLC is added on that channel.
+In the completion-aware model it is returned by \code{Settle_Committed} or \code{Fail_Committed}, so a channel can carry a second HTLC once the first one is resolved (\code{Second_HTLC_Same_Channel}).
+
+\begin{spthy}
+rule Lock_Funds_And_Open:
+    [ ReadyToLock($A, $B, ptr, sA0, sB0, commitA0, commitB0),
+      Wallet($A, ~fA), Wallet($B, ~fB) ]
+    --[ ChannelOpen($A, $B, ptr), FundsLocked($A, $B, ptr),
+        NewStateBuilt($A, $B, ptr, '0', ~fA, ~fB) ]->
+    [ StateA($A, $B, ptr, '0', sA0, commitA0, ~fA, ~fB),
+      StateB($A, $B, ptr, '0', sB0, commitB0, ~fA, ~fB),
+      !ValidOnChain(ptr),
+      !ChannelRecord(ptr, $A, $B),
+      !ChannelConnect(ptr, $A, $B),
+      !ChannelConnect(ptr, $B, $A),
+      Mutex(ptr),
+      FundingUnspent(ptr) ]
+\end{spthy}
+
+Adding a linear premise can remove some exists-trace witnesses.
+
+The witnesses \code{Hand_Payment}, \code{Refund_Path_Witness} and \code{Second_HTLC_Same_Channel} (Section~\ref{sec:ln:goal2}) show that the linear facts of the completion-aware model still admit payments and refunds.
+
+% ----------------------------------------------------------------------
+\subsection{Protocol Properties}\label{sec:ln:props}
+
+We state the guarantees of the~ theory as lemmas. Each is named after the Tamarin property that establishes it. Adversarial capability is explicitly modeled as long-term key compromise (\code{Compromise_Ltk}). We apply rules to honest executions explicitly, not globally.
+
+\begin{lemma}[Payment Atomicity]\label{lem:ln:atom}
+If both intermediaries forwarded an HTLC on hash $y$, the receiver's HTLC on $y$ was redeemed, and no key was compromised, then the sender's HTLC on $y$ cannot be refunded.
+\end{lemma}
+\begin{spthy}
+lemma Payment_Atomicity_Under_Liveness:
+    "All F1 F2 Prev1 Next1 Prev2 Next2 ptrSF1 ptrF1F2 ptrF2R y #i #j #k.
+        HTLCForwarded(F1, Prev1, Next1, ptrSF1, ptrF1F2, y) @ #i
+      & HTLCForwarded(F2, Prev2, Next2, ptrF1F2, ptrF2R, y) @ #j
+      & Redeemed(ptrF2R, y) @ #k
+      & (not Ex P #l. LtkCompromised(P) @ #l)
+     ==> not (Ex Up #m. Refunded(Up, ptrSF1, y) @ #m)"
+\end{spthy}
+
+\begin{lemma}[Intermediary Safety]\label{lem:ln:inter}
+If a forwarder's outgoing HTLC is redeemed while its incoming HTLC is refunded, then that forwarder's long-term key was compromised.
+\end{lemma}
+\begin{spthy}
+lemma Intermediary_Never_Loses_Under_Liveness:
+    "All P Prev Next Up ptrIn ptrOut y #i #j #k.
+        HTLCForwarded(P, Prev, Next, ptrIn, ptrOut, y) @ #i
+      & Redeemed(ptrOut, y) @ #j
+      & Refunded(Up, ptrIn, y) @ #k
+     ==> Ex #l. LtkCompromised(P) @ #l"
+\end{spthy}
+
+\begin{lemma}[Routing Causality]\label{lem:ln:causal}
+Every forward is preceded by an upstream offer or by the predecessor's forward on the incoming channel.
+\end{lemma}
+\begin{spthy}
+lemma Forward_Requires_Incoming [use_induction, heuristic={upd_route}]:
+    "All Me Prev Next ptrIn ptrOut y #i.
+        HTLCForwarded(Me, Prev, Next, ptrIn, ptrOut, y) @ #i
+     ==> (Ex S #j. HTLCOffered(S, Me, ptrIn, y) @ #j & #j < #i)
+       | (Ex P0 pin0 #j. HTLCForwarded(Prev, P0, Me, pin0, ptrIn, y) @ #j & #j < #i)"
+\end{spthy}
+Amounts are covered separately: \code{Forward_Amount_From_Upstream} and \code{Amount_Decreases_Along_Route}.
+
+\begin{lemma}[Amounts and fees]\label{lem:ln:amount}
+If the sender settles a payment whose first HTLC carries the amount $v_1$, and the receiver is not compromised, then the receiver was paid exactly its invoice amount, and that amount is strictly smaller than $v_1$.
+\end{lemma}
+\begin{spthy}
+lemma Sender_Pays_Invoice_Plus_Fees [heuristic={sender_amount}]:
+    "All S F1 R p1 x %v1 #s #o.
+        SenderSettled(S, F1, R, p1, x) @ #s
+      & HTLCAmount(p1, h(x), %v1) @ #o
+      & not (Ex #c. LtkCompromised(R) @ #c)
+     ==> Ex %amt #r #j. ReceiverPaid(R, h(x), %amt) @ #r
+           & InvoiceAmount(R, h(x), %amt) @ #j & %amt << %v1"
+\end{spthy}
+Together with \code{Receiver_Paid_Invoice_Amount}, \code{Fee_Is_Amount_Difference} and \code{Amount_Decreases_Along_Route}, this replaces the per-hop conservation lemmas of a fixed 3-hop path.
+
+\paragraph{Non-vacuity}
+Safety lemmas are useless if the model cannot run at all, so we also checked \texttt{exists-trace} witnesses.
+~~
+\code{Hand_Payment}, \code{Refund_Path_Witness} and \code{Second_HTLC_Same_Channel} play this role in the completion-aware model (Section~\ref{sec:ln:goal2}).
+
+\subsection{HTLC Steps and Channel Updates}\label{sec:ln:goal2}
+The central claim is a correspondence between HTLC steps and channel updates. Table~\ref{tab:ln:goal2} lists the lemmas and their results.
+
+\begin{lemma}[Settlement is a channel update]\label{lem:ln:settle}
+If a sender settles a payment with preimage $x$ on channel $p$, then a settle for $h(x)$ was committed on $p$ before, through a completed update of $p$, unless some party was compromised before the settle.
+\end{lemma}
+
+\begin{spthy}
+lemma Settle_Is_Channel_Update_Strong [heuristic={upd}]:
+  "All S F R ptr x #s. SenderSettled(S, F, R, ptr, x) @ #s
+   ==> (Ex n #c. HTLCCommitted(ptr, <'settle', h(x)>, n) @ #c & #c < #s)
+     | (Ex X #k. LtkCompromised(X) @ #k & #k < #s)"
+\end{spthy}
+
+The compromise exception is needed: the wormhole rule \code{AttackerSkip} lets two colluding compromised forwarders pass a preimage around an honest hop~\citep{smith2022}, which produces \code{Fulfilled} without a settle on the skipped channel. The analogous statements hold for the other two steps: an HTLC is forwarded only after its incoming add was committed (\code{Add_Is_Channel_Update}), the receiver fulfils only a committed add (\code{Fulfil_Needs_Committed_Add}), and a fail is committed only for an HTLC that was refunded after its timeout (\code{Fail_Is_Channel_Update}). In the converse direction, no effect occurs without a commit: a route exists only after the add was committed (\code{Route_Requires_Commit}), and the mutex is released only after a committed settle or fail (\code{Mutex_Release_Requires_Commit}).
+
+\begin{lemma}[Commit correspondence]\label{lem:ln:corr}
+Every committed HTLC operation $\mathit{op}$ on channel $p$ with update number $n$ is preceded by the matching channel update for $\mathit{op}$ with number $n$, which is preceded by the completion of update $n$ of $p$.
+\end{lemma}
+
+\begin{spthy}
+lemma HTLC_Commit_Correspondence:
+  "All ptr op n #c. HTLCCommitted(ptr, op, n) @ #c
+   ==> Ex A B #u #s. ChannelUpdateFor(ptr, op, n) @ #u
+         & StateUpdate(A, B, ptr, n) @ #s
+         & #u < #s & #s < #c"
+\end{spthy}
+
+\paragraph{Non-vacuity}
+Correspondence lemmas are trivially true in a model where nothing happens. Three exists-trace lemmas show that the intended behaviours remain possible, all without any key compromise. \code{Hand_Payment} is a complete payment $S \to F \to R$ in which each of the four HTLC steps (add on both channels, settle on both channels) goes through its own update, revocation and commit, followed by the sender's settle. \code{Refund_Path_Witness} is an add, a timeout, the sender's refund and a committed fail. \code{Second_HTLC_Same_Channel} extends the refund path: after the committed fail returns the mutex, a second HTLC with a different hash is offered on the same channel and its add is committed. This shows that the mutex cycle works, so the restriction to one HTLC at a time per channel does not block a channel forever.
+
+\begin{table}[t]
+\centering
+\caption{Correspondence lemmas and witnesses (no flags). Steps from \tamarin{} 1.12.0, except \texttt{Second\_\allowbreak{}HTLC\_\allowbreak{}Same\_\allowbreak{}Channel} (1.10).}
+\label{tab:ln:goal2}
+\footnotesize
+\begin{tabular}{@{}L{4.6cm}lr@{}}
+\toprule
+Lemma & Result & Steps\\
+\midrule
+\texttt{Settle\_\allowbreak{}Is\_\allowbreak{}Channel\_\allowbreak{}Update} & verified & 30\\
+\texttt{Settle\_\allowbreak{}Is\_\allowbreak{}Channel\_\allowbreak{}Update\_\allowbreak{}Strong} & verified & 30\\
+\texttt{HTLC\_\allowbreak{}Commit\_\allowbreak{}Correspondence} & verified & 10\\
+\texttt{Add\_\allowbreak{}Is\_\allowbreak{}Channel\_\allowbreak{}Update} & verified & 8\\
+\texttt{Fulfil\_\allowbreak{}Needs\_\allowbreak{}Committed\_\allowbreak{}Add} & verified & 7\\
+\texttt{Fail\_\allowbreak{}Is\_\allowbreak{}Channel\_\allowbreak{}Update} & verified & 170\\
+\texttt{Route\_\allowbreak{}Requires\_\allowbreak{}Commit} & verified & 6\\
+\texttt{Mutex\_\allowbreak{}Release\_\allowbreak{}Requires\_\allowbreak{}Commit} & verified & 47\\
+\midrule
+\texttt{Hand\_\allowbreak{}Payment} (exists) & verified & 83\\
+\texttt{Refund\_\allowbreak{}Path\_\allowbreak{}Witness} (exists) & verified & 32\\
+\texttt{Second\_\allowbreak{}HTLC\_\allowbreak{}Same\_\allowbreak{}Channel} (exists) & verified & 50\\
+\texttt{Commit\_\allowbreak{}After\_\allowbreak{}Close\_\allowbreak{}Witness} (exists) & falsified$^{\ast}$ & 2\\
+\bottomrule
+\end{tabular}\\[2pt]
+\raggedright\footnotesize $^{\ast}$Expected: no step is committed after its channel was closed.
+\end{table}
+
+\subsection{Structure of the Channel Layer}\label{sec:ln:structure}
+The correspondence relies on properties of the channel layer that the model enforces through its linear facts. We prove them explicitly, because several rules share these facts and the intended behaviour is not obvious from the rules.
+
+\paragraph{Updates are sequential}
+The plain update rule and \code{Update_State_HTLC} both consume \code{StateA} and \code{StateB}, and only \code{Revoke_Old_Secret} produces them again. Each update is labelled with \code{UpdateFrom(ptr, n_old)}, the number of the state it starts from. We prove three lemmas. Every update starts from the opening state or from a state whose update completed (\code{Update_From_Completed_State}). Each update number completes at most once (\code{Revoke_Once}). And no two updates, plain or HTLC in any combination, start from the same state:
+
+\begin{spthy}
+lemma Updates_Do_Not_Fork [heuristic={state_only}]:
+  "All p n #i #j.
+       UpdateFrom(p, n) @ #i & UpdateFrom(p, n) @ #j & not (n = '0')
+   ==> #i = #j"
+\end{spthy}
+
+Together they say that the updates of a channel form a chain in which each update starts from the result of the previous one, so a plain update and an HTLC update cannot interleave. State \code{'0'} is excluded because it comes from the opening and not from a fresh update number.
+
+\paragraph{The funding single-spend discipline}
+To confirm that \code{FundingUnspent} is the reason for \code{No_Double_Publish} (Section~\ref{sec:ln:blockchain}), we generate a mutant of the model in which \code{FundingUnspent} is removed from every rule. In the mutant, \code{No_Double_Publish} is falsified (12 steps): $A$ publishes its current commitment and $B$ publishes its own afterwards. The mutant also drops the reuse annotation of \code{Funding_Spent_Once}, which is false there and would otherwise be assumed. Mutation tests of this kind are cheap and catch the case in which a security lemma is proved for a reason other than the one the modeller intends.
+
+\begin{table}[t]
+\centering
+\caption{Channel-layer structure (no flags). Steps and time from \tamarin{} 1.10, except \texttt{No\_\allowbreak{}Double\_\allowbreak{}Publish} (1.12.0).}
+\label{tab:ln:structure}
+\footnotesize
+\begin{tabular}{@{}L{4.2cm}lrr@{}}
+\toprule
+Lemma & Result & Steps & Time\\
+\midrule
+\texttt{Update\_\allowbreak{}From\_\allowbreak{}Completed\_\allowbreak{}State} & verified & 8 & 107\,s\\
+\texttt{Revoke\_\allowbreak{}Once} & verified & 26 & 141\,s\\
+\texttt{Updates\_\allowbreak{}Do\_\allowbreak{}Not\_\allowbreak{}Fork} & verified & 52 & 123\,s\\
+\texttt{No\_\allowbreak{}Double\_\allowbreak{}Publish} & verified & 172 & 58\,s\\
+\texttt{No\_\allowbreak{}Double\_\allowbreak{}Publish}, mutant & falsified$^{\ast}$ & 12 & 1738\,s\\
+\bottomrule
+\end{tabular}\\[2pt]
+\raggedright\footnotesize $^{\ast}$Expected: without \texttt{FundingUnspent} both parties can publish.
+\end{table}
+
+% ----------------------------------------------------------------------
+\subsection{Safety and Liveness}\label{sec:ln:safety}
+
+\paragraph{Safety is preserved}
+The underlying payment model comes with 50 safety lemmas in the configuration without flags. They cover the channel (state updates require an opened channel and a negotiated state, funds are locked before an update, punishment requires cheating, the funding output is spent once and at most one commitment is published), the invoice and preimage (an invoice is authenticated by the receiver's signature, the preimage stays secret until the receiver releases it, a settlement requires the receiver's release), routing (forwards require an incoming HTLC, each hop forwards once, expiries decrease along the route) and amounts and fees (the receiver is paid the invoice amount, a fee is the difference of incoming and outgoing amounts and is only earned on a successful forward, the sender pays the invoice plus fees). All 50 verify on the completion-aware model, with five helper lemmas that are used only as proof aids (Section~\ref{sec:ln:engineering}).
+
+\paragraph{Liveness under fairness}
+With the flag \code{LIVENESS}, the fairness assumptions of Section~\ref{sec:ln:threat} are added. Under them we prove, among others, that cheating never pays (\code{Cheating_Never_Pays}), that an honest intermediary never loses, i.e.\ never has its outgoing HTLC redeemed while its incoming one is refunded (\code{Intermediary_Never_Loses_Under_Liveness}, Lemma~\ref{lem:ln:inter}), payment atomicity on a two-forwarder path without compromise (\code{Payment_Atomicity_Under_Liveness}, Lemma~\ref{lem:ln:atom}), that the early-timeout race is blocked (\code{Timeout_Race_Blocked}), and that an honest forwarder resolves its HTLCs in time (\code{Forwarder_Claims_In_Time}, \code{Forwarder_Refunds_In_Time}, \code{Intermediary_Recovers_Funds}). Two lemmas restate the intermediary results on committed steps: if the outgoing settle was committed, the incoming settle is committed before the incoming expiry (\code{Forwarder_Claims_In_Time_Committed}), and an honest forwarder never has its outgoing settle and its incoming fail both committed (\code{Intermediary_Never_Loses_Committed}).
+
+\paragraph{Assumptions are not results}
+\code{Hand_Payment} also verifies with the flag, so a payment is still possible under the fairness assumptions, and \code{Liveness_Refund_Witness} shows that the situation of \code{ForwarderRefundsInTime} occurs: a forward, an outgoing refund after its expiry, a committed fail and a clock that then passes the incoming expiry. The lemma \code{Claim_Gap_Witness} asks for a trace in which a downstream settle has started but is not committed before the incoming expiry; it is falsified (9 steps). This is the expected result, but it is a consequence of the assumptions, not a property of the protocol: the fairness restrictions force a started settle to complete in time. The matching witness for \code{ForwarderCollectsInTime}, a settled payment followed by ticks past the incoming expiry, did not terminate within 30 minutes; we report it as open.
+
+% ----------------------------------------------------------------------
+\subsection{Griefing and Wormhole}\label{sec:ln:wormhole}
+
+
+\code{Refund_Path_Witness} shows an HTLC that is locked, times out, is refunded and whose fail is committed, without any key compromise; \code{Loss_Requires_Inaction} and \code{Refund_Requires_Timeout} hold.
+We show this trace as a reachable griefing DoS, not as a new attack. The wormhole attack~\citep{malavolta2019} is an instance of the agent-skipping attack formalized symbolically by \citet{smith2022}. It is a known attack, so we do not claim it as new.
+The model keeps the attacker rule \code{AttackerSkip}, which lets two compromised forwarders pass a preimage around an honest hop. It is the reason for the compromise exception in \code{Settle_Is_Channel_Update_Strong} (Lemma~\ref{lem:ln:settle}).
+
+\subsection{Proof Engineering}\label{sec:ln:engineering}
+\paragraph{Cost}
+Before any proof starts, \tamarin{}'s precomputation of the completion-aware model takes about 2 minutes and 7.8\,GB, against 20 seconds and 1.2\,GB for the model without channel updates for HTLC steps. The cost comes from the update chain for HTLC steps: every \code{Route}, \code{Fulfilled} or \code{Mutex} premise now has sources through \code{Committed}, \code{InFlight}, \code{!UpdateDone} and the pending and current states of both parties. It is not reduced by \code{--open-chains}, by fixing the attacker-chosen balances in \code{Update_State_HTLC}, or by removing \code{AttackerSkip} (all measured). Peak memory per lemma is 7 to 10.4\,GB, so we run one lemma per \tamarin{} call and one call at a time. Most lemmas finish in one to three minutes; the slowest are \code{Route_Made_Once} (146 steps, up to 27 minutes) and \code{Funding_Spent_Once} (7140 steps, 13 to 26 minutes).
+
+\paragraph{Tactics}
+The default heuristic does not terminate on most correspondence lemmas. A tactic \code{upd} prioritises the facts of the HTLC chain (\code{Fulfilled}, \code{Committed}, \code{InFlight}, \code{AwaitFulfilled}, \code{!UpdateDone}) and deprioritises the channel states and attacker knowledge. For the structural lemmas the opposite order is needed: \code{Updates_Do_Not_Fork} times out with \code{upd} because that tactic postpones exactly the state facts whose uniqueness the proof uses. With a tactic that solves \code{StateA} and \code{StateB} first it still timed out, because the search followed the update history backwards. The proof succeeds after splitting it: \code{Revoke_Once} is proved with a tactic that solves the pending states first, so that both revocations are traced to the one update that drew the fresh number; with it as a reused lemma, \code{Updates_Do_Not_Fork} only needs to trace the two consumed states to their revocations (52 steps). In general, the right goal order turned 25-minute timeouts into proofs of about two minutes.
+
+\paragraph{Placement of reused lemmas}
+A lemma marked for reuse is assumed in the proofs of all later lemmas. Reused lemmas that are true can still slow down or derail other proofs, and a reused lemma that is not proved must not remain in the theory. We therefore order the theory as follows: the correspondence lemmas first, then the helper lemmas of the safety part, then the 50 safety lemmas, and the structural helper \code{Revoke_Once} last, so that it cannot influence any earlier proof. Helper lemmas that are only needed for liveness sit inside the \code{LIVENESS} block, so the unflagged configuration does not load them.
+
+\paragraph{Pinned witnesses}
+Exists-trace lemmas over long traces do not terminate when stated naively, because \tamarin{} explores traces with additional channels, updates or ticks. We pin the intended trace: universally quantified conjuncts state that every \code{ChannelOpen}, \code{StateUpdate}, \code{HTLCCommitted}, \code{HTLCOffered} or \code{Tick} in the trace is one of the named events. \code{Second_HTLC_Same_Channel}, for instance, fixes one channel, two ticks, two offers, three commits and three completed updates, and verifies in 50 steps (11 minutes).
+
+\paragraph{Reproducibility}
+Each lemma runs in its own \tamarin{} call through a runner that classifies the result (verified, falsified, timeout, out of memory, error, wellformedness warning), compares it with the expected result, and records tool versions, flags, limits, steps, time, peak memory and a checksum of the theory files. A make target fails if any lemma deviates from its expected result. The 66 lemmas of the unflagged payment model (correspondence lemmas and witnesses, helpers and safety, without the structural lemmas of Section~\ref{sec:ln:structure} and \code{Second_HTLC_Same_Channel}) give identical results on \tamarin{} 1.10 and 1.12.0, on a server and on a 16\,GB laptop.
+
+% ======================================================================
+\section{Channel Updates over the Network}\label{sec:ln:network}
+
+In the model of the previous sections a channel update is a single rule, \code{Update_State} or \code{Update_State_HTLC}, that reads the states of both parties and signs both new commitments with both long-term keys. This is a sound abstraction of an honest update, but it hides the message exchange of the real protocol, in which each party signs only with its own key and the revocation secrets travel over the network. We therefore built a variant of the completion-aware model in which the update is an exchange of messages, and checked which results survive.
+
+\paragraph{The message-based update}
+$A$, the party that opened the channel, always proposes; an HTLC update requested by either party is proposed by $A$ on that party's behalf. The update takes four steps:
+\begin{enumerate}
+\item \code{Update_Propose_A}: $A$ sends the old and new state number, the new balances, the operation and its own new commitment, signed by $A$ (action \code{UpdateProposed}).
+\item \code{Update_Accept_B}: $B$ checks $A$'s signature, stores $A$'s new commitment as \code{!PeerCommit}, and answers with its own new commitment signed by $B$ (action \code{UpdateAccepted}).
+\item \code{Update_Confirm_A}: $A$ checks $B$'s signature; both new commitments are now signed (action \code{NewStateBuilt}).
+\item \code{Revoke_A}, \code{Revoke_B}: $A$ reveals its old revocation secret; $B$ checks it against $A$'s old commitment and reveals its own. The update is complete (actions \code{StateUpdate} and \code{!UpdateDone}).
+\end{enumerate}
+The action facts keep their meaning, so all lemmas of the previous sections can be stated unchanged. A further rule lets $A$ publish its old state while it waits for $B$'s answer. For the proofs, the new state number and the revocation secrets are typed as fresh values in the update rules; this does not change the behaviour of honest parties and only restricts what a compromised party may send in these fields.
+
+\paragraph{Results}
+Table~\ref{tab:ln:network} summarises the results (\tamarin{} 1.10, one lemma per call, 20 minutes and 6\,GB per lemma). All correspondence lemmas, helpers and safety lemmas that terminate give the same result as in the single-rule model. Five exists-trace witnesses show that the message exchange still runs: one update, one HTLC add, a forward with its fulfil, the settle back to the sender, and two channels updated in parallel.
+
+\begin{table}[t]
+\centering
+\caption{The message-based update (no flags unless stated).}
+\label{tab:ln:network}
+\footnotesize
+\begin{tabular}{@{}L{3.4cm}L{5.4cm}@{}}
+\toprule
+Group & Result\\
+\midrule
+Correspondence & 9/9 verified; \texttt{Commit\_\allowbreak{}After\_\allowbreak{}Close\_\allowbreak{}Witness} falsified as expected\\
+Witnesses & 5/5 found, \texttt{Settle\_\allowbreak{}Back\_\allowbreak{}Witness} in 97 steps\\
+Helpers & 5/5 verified\\
+Safety & 46/50 verified, 4 open\\
+Liveness (\texttt{-D=LIVENESS}) & 13/13 verified; \texttt{Claim\_\allowbreak{}Gap\_\allowbreak{}Witness} falsified as expected\\
+Open & \texttt{Hand\_\allowbreak{}Payment}, \texttt{Liveness\_\allowbreak{}Refund\_\allowbreak{}Witness} (out of memory), 3 safety lemmas (time out), \texttt{Update\_\allowbreak{}Requires\_\allowbreak{}Negotiation} (see below)\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\paragraph{A completed update without negotiation}
+In the single-rule model, \code{Update_Requires_Negotiation} states that every completed update was built by both parties: \code{StateUpdate} is preceded by \code{NewStateBuilt} for the same state. With the message-based update this is no longer true once $A$'s long-term key is compromised. The attacker re-signs $A$'s proposal for state $n_1$ with a commitment $h(x)$ of its own choice, so $B$ stores $h(x)$ as $A$'s commitment for $n_1$. It then signs an update from $n_1$ to $n_2$ itself and reveals $x$ as ``$A$'s old secret''. $B$'s check succeeds and $B$ completes state $n_2$, which $A$ never built. We therefore restate the lemma with the exception ``or $A$'s key is compromised''. The attack is a hand argument: \tamarin{} has not yet found the trace (\code{Update_Without_Negotiation_Witness} runs out of memory), and the restated lemma times out. The example shows the value of moving a protocol step onto the network: the single-rule model cannot even express this behaviour.
+
+\paragraph{Proof engineering}
+Moving the update onto the network makes the proof search larger, because every update is now a message that the attacker can replay or forge after a compromise. Three techniques made the witnesses terminate. First, \emph{pinning by event}: naming every proposal, acceptance and confirmation of the intended trace and stating that no other such event occurs is much stronger than pinning by value, which caused large case splits. Second, \emph{typing}: declaring the new state number as a fresh value removes impossible sources, such as an update whose new number is the opening state \code{'0'}. Third, \tamarin{}'s built-in heuristic \code{S} succeeded where the custom tactics of Section~\ref{sec:ln:engineering} timed out: \code{Settle_Back_Witness}, \code{state_update}, \code{Funds_Locked_Before_Update}, \code{Invoice_Signature_Origin} and \code{Invoice_Authenticates_Settlement} are proved with it. The full payment \code{Hand_Payment}, with four updates over two channels, still runs out of memory; its two halves are proved separately.
+
+% ======================================================================
+\section{Related Work}\label{sec:ln:related}
+
+\citet{grundmann2026} model-check a stepwise refinement of Lightning in TLA+, which bounds the explored state space. \citet{litos2026} present a formally verified Lightning network.
+
+\citet{kiayias2020} give a composable security treatment of Lightning in the UC framework. \citet{malavolta2019} introduce anonymous multi-hop locks, which prevent the wormhole attack, and \citet{aumayr2021} generalise channels with adaptor signatures. \citet{tikhomirov2020} analyse the security, anonymity and scalability of the deployed network, and \citet{mccorry2019} study outsourced arbitration for state channels. Agent-skipping attacks such as the wormhole are modelled by \citet{smith2022}. Our work differs in its focus: we take a symbolic payment model and make the interaction between HTLC steps and the channel update protocol explicit, and we check that this refinement preserves the model's safety properties. Liveness under explicit fairness assumptions follows the approach of \citet{backes2017}.
+
+% ======================================================================
+\section{Discussion and Conclusion}\label{sec:ln:conclusion}
+Treating HTLC steps as instantaneous hides the window in which a step has been decided but is not yet binding. We have shown that a symbolic Lightning model can close this window: every add, settle and fail goes through a complete channel update, the correspondence between steps and updates holds in both directions, the updates of a channel form a single chain, and the safety properties of the underlying model survive the refinement. The price is a model that is expensive to load and needs targeted tactics, but whose proofs are reproducible on commodity hardware. Removing the one-HTLC-per-channel restriction and tying balances to HTLC amounts are the natural next steps.
+
+\paragraph{Artifact}
+The model, all lemmas, tactics, the runner, the mutation check and the recorded results are available as supplementary material.
+
+
+% ======================================================================
+\section{Lemma Catalogue}\label{app:ln:catalogue}
+
+
+
+This section renders every lemma and query of~ the main text in natural language and gives its exact Tamarin statement, so that the~ text can be checked against the~ theory.
+The statements are given as they appear in \code{lemmasupd.spthy}.
+
+Every lemma below is verified in \code{lightningupd.spthy}; lemmas marked LIVENESS are proved with \code{-D=LIVENESS}.
+
+Throughout, action facts carry their intended meaning from Section~\ref{sec:ln:verif}:
+\code{InvoiceCreated} --- the receiver issued an invoice with a given payment hash~ (its amount is recorded in \code{InvoiceAmount});
+\code{HTLCOffered}~~/ \code{HTLCForwarded} --- the corresponding party locked an HTLC (offered or forwarded)~ (amounts in \code{HTLCAmount} and \code{ForwardAmounts});
+\code{HTLCFulfilled} --- the receiver redeemed its final HTLC; \code{SenderSettled} --- the sender settled its HTLC with a preimage; \code{IntermediaryClaimed} --- an intermediary claimed its incoming HTLC; \code{Redeemed} / \code{Refunded} --- the HTLC on a given channel was settled (payment) or timed out (refund);~
+\code{PreimageReleased} / \code{SecretPreimage} --- the receiver released / privately holds a preimage; \code{FeeCharged} / \code{FeeEarned} --- an intermediary charged / earned a fee on a hash; \code{ReceiverPaid} --- the receiver was credited an amount; \code{LtkCompromised} --- a party's long-term key was compromised; $K(x)$ --- the adversary knows the term $x$.
+\code{HTLCExpiry} / \code{Tick} --- the expiry of an HTLC / a block height; \code{HTLCCommitted} --- an HTLC step took effect after its channel update.
+
+\subsection{Invoice and Preimage}
+
+\begin{lemma}[\texttt{Invoice\_\allowbreak{}Authenticates\_\allowbreak{}Settlement} ($\forall$)]
+The sender can settle an HTLC only if the payment hash corresponds to an invoice the receiver actually issued, at a strictly earlier time; the only way around this is for the receiver's long-term key to have been compromised (strictly earlier as well). In short, a settlement is legitimate only when a genuine invoice backs it; a settlement without such an invoice is attributable to a compromised receiver.
+\end{lemma}
+\begin{spthy}
+lemma Invoice_Authenticates_Settlement [heuristic={invoice_signature}]:
+    "All S F1 R ptr x #i.
+        SenderSettled(S, F1, R, ptr, x) @ #i
+     ==> (Ex #j. InvoiceCreated(R, S, h(x)) @ #j & #j < #i)
+       | (Ex #r. LtkCompromised(R) @ #r & #r < #i)"
+\end{spthy}
+
+\begin{lemma}[\texttt{Preimage\_\allowbreak{}Secret\_\allowbreak{}Until\_\allowbreak{}Released} ($\forall$)]
+As long as the receiver holds a secret preimage and has not released it, the adversary does not know it: the first moment the adversary can learn the preimage is strictly after the receiver has released it. Formally, if the receiver generated a secret preimage and the adversary later learns it, then the receiver must have released that preimage at a strictly earlier point in the trace.
+\end{lemma}
+\begin{spthy}
+lemma Preimage_Secret_Until_Released:
+    "All R x #i #j.
+        SecretPreimage(R, x) @ #i
+      & K(x) @ #j
+      & #i < #j
+     ==> Ex #k. PreimageReleased(R, x) @ #k & #k < #j"
+\end{spthy}
+
+
+\begin{lemma}[\texttt{Invoice\_\allowbreak{}Released\_\allowbreak{}Once} ($\forall$)]
+The receiver releases a given preimage at most once: if the same receiver releases the same preimage at two times in a trace, those two times coincide, i.e.\ there is a single release event. This holds because the preimage is fresh per invoice, and even if the adversary replays a public \texttt{fulfill} message it cannot make the receiver release the preimage a second time.
+\end{lemma}
+\begin{spthy}
+lemma Invoice_Released_Once [reuse]:
+    "All R x #i #j.
+        PreimageReleased(R, x) @ #i
+      & PreimageReleased(R, x) @ #j
+     ==> #i = #j"
+\end{spthy}
+
+\subsection{Lock Causality}
+
+
+\begin{lemma}[\texttt{HTLC\_\allowbreak{}On\_\allowbreak{}Opened\_\allowbreak{}Channel} ($\forall$)]
+An HTLC is only ever added on a channel that has been opened beforehand: whenever an HTLC is added on a channel, two parties opened that channel at a strictly earlier time.
+\end{lemma}
+\begin{spthy}
+lemma HTLC_On_Opened_Channel [reuse, use_induction]:
+    "All ptr y #i.
+        HTLCAdded(ptr, y) @ #i
+     ==> Ex X Y #j. ChannelOpen(X, Y, ptr) @ #j & #j < #i"
+\end{spthy}
+
+\subsection{Release Causality}
+
+
+\begin{lemma}[\texttt{Claim\_\allowbreak{}Requires\_\allowbreak{}Release} ($\forall$)]
+An intermediary can claim its incoming HTLC with a preimage only after (strictly later than) the receiver has released that preimage: the release of the preimage is a prerequisite for any intermediary settlement.
+\end{lemma}
+\begin{spthy}
+lemma Claim_Requires_Release [use_induction]:
+    "All MidP InP ptrIn R x #i #j.
+        IntermediaryClaimed(MidP, InP, ptrIn, x) @ #i
+      & SecretPreimage(R, x) @ #j
+     ==> Ex #k. PreimageReleased(R, x) @ #k & #k < #i"
+\end{spthy}
+
+\begin{lemma}[\texttt{Settle\_\allowbreak{}Requires\_\allowbreak{}Receiver\_\allowbreak{}Release} ($\forall$)]
+When the sender settles an HTLC on a genuine invoice, the receiver must have released the corresponding preimage strictly earlier: a settlement never precedes the receiver's release of the preimage.
+\end{lemma}
+\begin{spthy}
+lemma Settle_Requires_Receiver_Release [heuristic={upd_preimage}]:
+    "All S F1 R ptr x #i #j.
+        SenderSettled(S, F1, R, ptr, x) @ #i
+      & InvoiceCreated(R, S, h(x)) @ #j
+     ==> Ex #k. PreimageReleased(R, x) @ #k & #k < #i"
+\end{spthy}
+
+\subsection{Atomicity}
+
+\begin{lemma}[\texttt{Payment\_\allowbreak{}Atomicity\_\allowbreak{}Under\_\allowbreak{}Liveness} ($\forall$)]
+If both intermediaries have forwarded the HTLCs that chain a three-hop payment (locking it end-to-end), the receiver's final HTLC has been redeemed, and no party's long-term key is compromised, then the sender's HTLC can never be refunded: once the payment is locked all the way through and released at the receiver, the sender's money is spent for good. This is the atomicity of the payment under the liveness restrictions.
+\end{lemma}
+ Statement: see Lemma~\ref{lem:ln:atom} (LIVENESS).
+
+\begin{lemma}[\texttt{Settle\_\allowbreak{}Excludes\_\allowbreak{}Sender\_\allowbreak{}Refund} ($\forall$)]
+If the sender has settled an HTLC with a preimage, then that same HTLC can never be refunded later: settlement and refund of the sender's HTLC are mutually exclusive.
+\end{lemma}
+\begin{spthy}
+lemma Settle_Excludes_Sender_Refund [heuristic={sender_pending}]:
+    "All S F1 R ptr x #i.
+        SenderSettled(S, F1, R, ptr, x) @ #i
+     ==> not (Ex #j. Refunded(S, ptr, h(x)) @ #j)"
+\end{spthy}
+
+
+\subsection{Value and Fee}
+
+
+\begin{lemma}[\texttt{Receiver\_\allowbreak{}Paid\_\allowbreak{}Invoice\_\allowbreak{}Amount} ($\forall$)]
+The receiver is paid exactly the amount it invoiced: whenever the receiver is credited for a payment hash, that hash corresponds to an invoice it created, with precisely this amount, at an earlier time.
+\end{lemma}
+\begin{spthy}
+lemma Receiver_Paid_Invoice_Amount:
+    "All R y %v #i.
+        ReceiverPaid(R, y, %v) @ #i
+     ==> Ex #j. InvoiceAmount(R, y, %v) @ #j & #j < #i"
+\end{spthy}
+
+
+\subsection{Refund and Griefing}
+
+\begin{lemma}[\texttt{Refund\_\allowbreak{}Requires\_\allowbreak{}Timeout} ($\forall$)]
+Every refund of an HTLC is preceded by the timeout of its~ expiry: an HTLC is refunded only after the clock has passed its expiry.
+\end{lemma}
+\begin{spthy}
+lemma Refund_Requires_Timeout [reuse]:
+    "All Up ptr y #i.
+        Refunded(Up, ptr, y) @ #i
+     ==> Ex %t %b #a #k. HTLCExpiry(ptr, y, %t) @ #a & Tick(%b) @ #k & %t << %b & #k < #i"
+\end{spthy}
+
+\begin{lemma}[\texttt{Loss\_\allowbreak{}Requires\_\allowbreak{}Inaction} ($\forall$)]
+If a forwarder's outgoing HTLC is redeemed while its incoming HTLC is refunded, then its incoming HTLC is never redeemed afterwards. An intermediary therefore loses funds only through its own inaction --- failing to redeem its incoming HTLC before it times out --- and never because the same HTLC was both redeemed and refunded (the two outcomes are exclusive).
+\end{lemma}
+\begin{spthy}
+lemma Loss_Requires_Inaction:
+    "All P Prev Next Up ptrIn ptrOut y #i #j #k.
+        HTLCForwarded(P, Prev, Next, ptrIn, ptrOut, y) @ #i
+      & Redeemed(ptrOut, y) @ #j
+      & Refunded(Up, ptrIn, y) @ #k
+     ==> not (Ex #l. Redeemed(ptrIn, y) @ #l)"
+\end{spthy}
+
+
+\subsection{Intermediary Safety}
+
+\begin{lemma}[\texttt{Intermediary\_\allowbreak{}Never\_\allowbreak{}Loses\_\allowbreak{}Under\_\allowbreak{}Liveness} ($\forall$)]
+If an intermediary's outgoing HTLC is redeemed while its incoming HTLC is refunded, then its long-term key was compromised. Equivalently, an honest (non-compromised) intermediary never loses funds: whenever its outgoing HTLC is redeemed, under the liveness restrictions it also redeems its incoming HTLC.
+\end{lemma}
+ Statement: see Lemma~\ref{lem:ln:inter} (LIVENESS).
+
+\begin{lemma}[\texttt{Timeout\_\allowbreak{}Race\_\allowbreak{}Blocked} ($\forall$)]
+There is no trace in which an intermediary's incoming HTLC times out strictly before its outgoing HTLC is redeemed. The early-timeout race --- an incoming refund happening while the outgoing HTLC can still be settled --- is blocked by the~ fairness assumptions of the \code{LIVENESS} configuration, for a forwarder that is not compromised before the expiry.
+\end{lemma}
+\begin{spthy}
+lemma Timeout_Race_Blocked:
+    "not (Ex P Prev Next Up ptrIn ptrOut y %tIn %tOut %b #l #e #i #j #k.
+        HTLCForwarded(P, Prev, Next, ptrIn, ptrOut, y) @ #l
+      & ForwardExpiries(ptrIn, ptrOut, y, %tIn, %tOut) @ #e
+      & Tick(%b) @ #k & %tIn << %b & #l < #k
+      & Refunded(Up, ptrIn, y)  @ #j
+      & Redeemed(ptrOut, y) @ #i
+      & #k < #i
+      & not (Ex #c. LtkCompromised(P) @ #c & #c < #k))"
+\end{spthy}
+
+

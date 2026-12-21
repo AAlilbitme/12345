@@ -1,0 +1,39 @@
+
+
+\chapter{Verifying Stateful Protocols: The Lightning Network}\label{ch:payment}
+
+\noindent\textit{This chapter presents ongoing work that has not yet been published.}
+
+\bigskip
+
+In the earlier chapters, the protocols were quite short, or indeed the state was fixed once a key had been created.
+In this chapter we study a protocol where the state changes many times and where several parties depend on each other.
+We use the same tool and again rely on helper lemmas that Tamarin proves and then reuses.
+For the repeated updates we also make use of induction (Section~\ref{sec:tamarin:termination}).
+
+The Lightning Network routes payments over chains of payment channels using
+hash time-locked contracts (HTLCs). One \tamarin{} theory models its channel
+layer (unboundedly many updates, revocation, punishment) and multi-hop routing
+over routes of any length, against a Dolev-Yao adversary that can compromise
+long-term keys. We prove that only cheating or compromised parties are
+punished, that the receiver's invoice authenticates settlements unless the
+receiver's key is compromised, and that preimages, which our model never sends,
+stay secret. Under three liveness restrictions, which prune every run that violates them, including runs in which an honest intermediary cannot act in time, an
+uncompromised intermediary never has its outgoing HTLC redeemed while its
+incoming one is refunded, and, without key compromise, payment atomicity holds
+across any two consecutive intermediaries. Timely claiming is necessary: without
+it, an intermediary can lose funds in a compromise-free run. In a
+\tamarin-checked wormhole trace, colluders bypass an honest intermediary, which
+is refunded but earns no fee. For routes of any length, and without the liveness restrictions, a hop of a settled
+payment whose hash is offered once is bypassed only if some long-term key is
+compromised; for a hash offered more than once, we prove this only for positions 1 to 6, under the liveness restrictions. On a fixed route with three intermediaries, per-hop locks as in
+point time-locked contracts prevent bypassing the honest middle one when the
+sender is honest (plain HTLCs admit it). All results are machine checked with \tamarin.
+
+\input{mainmatter/6/sec/01_intro}
+\input{mainmatter/6/sec/02_overview}
+\input{mainmatter/6/sec/03_method}
+\input{mainmatter/6/sec/05a_model}
+\input{mainmatter/6/sec/05b_properties}
+\input{mainmatter/6/sec/06_bypass}
+\input{mainmatter/6/sec/07_related}

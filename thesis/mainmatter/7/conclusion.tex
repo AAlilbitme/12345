@@ -1,0 +1,66 @@
+\chapter{Conclusion and Outlook}\label{ch:conclusion}
+
+In this thesis, we used the Tamarin prover to verify how cryptographic keys and secrets are managed.
+In this chapter, we summarize the results, discuss what we learned about proof automation, and point to future work.
+
+\section{Summary}\label{sec:concl:summary}
+
+In Chapter~\ref{ch:keymgmt} we verified key management policies in Tamarin, in two steps.
+First, we modeled and analyzed several policies by hand.
+We compiled each policy edge corresponding to a particular cryptographic operation into a distinct Tamarin rule, and required a suitable source lemma to ensure termination.
+Tamarin found the expected attacks on flawed policies, such as wrap-then-decrypt.
+Second, we presented a policy-parametric workflow.
+Given a finite policy, \texttt{PolicyCompiler} generates the corresponding Tamarin artifacts, security properties, sanity checks, and policy-specific invariants needed for automated proof search.
+We exhaustively analyzed all single-key policies and all 4096 two-key policies.
+The analysis exposes a close interaction between key secrecy and integrity: violations of either property can enable attacks on the other.
+This answers RQ1.
+
+In Chapter~\ref{ch:csr} we presented a lightweight provisioning protocol for low-cost IoT devices without dedicated secure elements.
+The analysis confirms that the protocol achieves its intended guarantees provided that (i) device ephemeral secrets are not disclosed during execution and (ii) the integrity of the TLS channel used during manufacturing is preserved.
+It also shows that some attacks can be excluded only by ruling out cross-manufacturer interference.
+This answers RQ2.
+
+In Chapter~\ref{ch:payment} we presented one Tamarin theory of the Lightning Network that covers the channel layer and multi-hop HTLC routing over routes of any length.
+We proved that only cheating or compromised parties are punished, that the receiver's invoice authenticates settlements unless its key is compromised, and that preimages remain secret.
+Under three liveness restrictions, an uncompromised intermediary never has its outgoing HTLC redeemed while its incoming one is refunded, and payments are atomic across any two consecutive intermediaries in runs without key compromise.
+Tamarin also checks a wormhole trace, in which two compromised parties bypass an honest intermediary that is refunded but earns no fee.
+Conversely, a bypass requires some key compromise.
+This holds at positions 1 to 6 of any route under the liveness restrictions, and at every position, without those restrictions, when the payment hash is offered on a single channel.
+This answers RQ3, within the restrictions and premises stated in Section~\ref{ln:sec:limitations}.
+
+\section{Lessons on Proof Automation}\label{sec:concl:lessons}
+
+A common thread of this thesis is that Tamarin often fails to terminate on seemingly simple models.
+We used four techniques to address this.
+\begin{itemize}
+  \item \textbf{Source lemmas} resolve the ambiguous origin of decrypted and unwrapped terms. In the first part of Chapter~\ref{ch:keymgmt} (Section~\ref{sec:kmp:manual}) they were written by hand for each policy. In the policy-parametric analysis (Section~\ref{sec:kmp:analysis}) a single generic source lemma was enough.
+  \item \textbf{Helper invariants} give Tamarin facts about the whole model. In Chapter~\ref{ch:keymgmt} they are generated from the closure analysis of the policy. Their precision matters: weaker invariants can cause the analysis to diverge.
+  \item \textbf{Induction} handles loops, such as repeated channel updates and routes of any length in Chapter~\ref{ch:payment}. There, many helper lemmas are marked \texttt{[reuse]}, so that later proofs can use them.
+  \item \textbf{Heuristics and tactics} choose the order of the proof search (Section~\ref{sec:tamarin:heuristics}). In Chapter~\ref{ch:keymgmt}, a few two-key configurations only converge with the \texttt{S} heuristic, and in Chapter~\ref{ch:payment} the bypass lemmas need a dedicated tactic. The right order depends on the lemma, so we choose it per lemma.
+\end{itemize}
+In all cases, the source lemmas and helper invariants are proved by Tamarin and are not assumptions.
+A result is accepted only when every lemma it depends on is proved.
+The same techniques carried over from key management to payment channels, but not unchanged: the source lemmas of Chapter~\ref{ch:keymgmt} are specific to decryption and unwrapping, while the stateful Lightning model needed induction and many reused helper lemmas.
+This answers RQ4.
+
+Taken together, the three studies show that the main difficulty in verifying these systems lies less in stating the security properties than in making their proofs go through.
+Each class of models needed its own proof guidance, and the guidance that sufficed for the key management models, whose state does not change once a key is created, was not enough for the stateful Lightning model.
+Finally, the structure of a model, such as how state and messages are represented, often decided whether verification terminated at all.
+Modeling choices made for the sake of automation must therefore be stated together with what they exclude, as we have tried to do for the restrictions and abstractions used in each chapter.
+
+\section{Limitations}\label{sec:concl:limits}
+
+Our results hold in the symbolic model.
+We assume perfect cryptography and do not consider side channels.
+The key management analysis considers a single API instance; it does not cover multi-device deployments, and it does not yet handle policies in which root keys can wrap themselves.
+The provisioning analysis abstracts the TLS channel and assumes that firmware installation is not altered outside it.
+The Lightning Network model has no clock.
+Its liveness restrictions prune every run that violates them, including runs in which an honest intermediary cannot act in time.
+Amounts are not chained along the route.
+
+\section{Future Work}\label{sec:concl:future}
+
+For key management, future work includes establishing the general completeness of the refined secrecy characterization and proving the conjectured integrity criterion.
+Tamarin's support for mutable state also makes extending our approach to dynamic permissions a natural next step.
+For provisioning, future work will focus on reducing manufacturing-time trust and strengthening resilience against cross-domain supply-chain threats.
+For the Lightning Network, we want to replace the liveness restrictions with the progress semantics of \citet{backes2017}, so that runs in which an honest party cannot act are kept (not pruned), and to derive \texttt{OneResolutionPerHTLC} from the channel layer.

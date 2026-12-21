@@ -1,0 +1,138 @@
+\documentclass[final,10pt]{phdimt}
+\usepackage[T1]{fontenc}
+
+\addbibresource{references.bib}
+
+\usepackage{listings}
+\lstdefinestyle{tamarin}{
+  basicstyle=\ttfamily\footnotesize,
+  columns=fullflexible,
+  keepspaces=true,
+  frame=single,
+  breaklines=true,
+  xleftmargin=2pt,
+  xrightmargin=2pt,
+  upquote=true
+}
+
+\ExecuteBibliographyOptions{dashed=false}
+
+\usepackage{amsthm}
+\theoremstyle{definition}
+\newtheorem{definition}{Definition}[chapter]
+\newtheorem{example}{Example}[chapter]
+
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta,positioning}
+\tikzset{
+  kt/.style={circle,draw,inner sep=1pt,minimum size=5.5mm,font=\small},
+  pe/.style={-{Stealth[length=1.6mm]},semithick},
+  lb/.style={font=\scriptsize\itshape,above}
+}
+
+\usetikzlibrary{calc,fit,backgrounds}
+\usepackage{multirow}
+\usepackage{array}
+\usepackage{xcolor}
+\usepackage{url}
+\newcommand{\tamarin}{Tamarin}
+\newcommand{\proverif}{ProVerif}
+\newcommand{\sapic}{Sapic+}
+\newcommand{\maude}{Maude}
+\usepackage{longtable}
+\counterwithin{figure}{chapter}
+\counterwithin{table}{chapter}
+\DeclareUrlCommand\code{\def\UrlFont{\ttfamily\upshape}}
+\expandafter\def\expandafter\UrlBreaks\expandafter{\UrlBreaks\do\_\do\(\do\-\do\,}
+\setlength{\emergencystretch}{2em}
+\theoremstyle{plain}
+\newtheorem{lemma}{Lemma}[chapter]
+\newtheorem{theorem}{Theorem}[chapter]
+\theoremstyle{definition}
+\newtheorem{remark}{Remark}[chapter]
+\definecolor{kwred}{RGB}{170,20,20}
+\definecolor{cmtgray}{RGB}{110,110,110}
+\lstdefinelanguage{spthy}{
+  morekeywords={rule,lemma,restriction,let,in,exists-trace,all-traces,builtins,
+                theory,begin,end,functions,equations},
+  sensitive=true,
+  morecomment=[l]{//},
+  morecomment=[s]{/*}{*/},
+  morestring=[b]",
+}
+\lstdefinestyle{spthy}{
+  language=spthy,
+  basicstyle=\ttfamily\scriptsize,
+  keywordstyle=\bfseries\color{kwred},
+  commentstyle=\itshape\color{cmtgray},
+  stringstyle=\ttfamily,
+  numbers=left, numberstyle=\tiny\color{cmtgray}, numbersep=4pt,
+  xleftmargin=10pt, columns=fullflexible, keepspaces=true,
+  breaklines=true, breakatwhitespace=true, postbreak=\mbox{\tiny$\hookrightarrow$\ },
+  showstringspaces=false, upquote=true, aboveskip=4pt, belowskip=4pt,
+  literate={∃}{{$\exists$}}1 {∀}{{$\forall$}}1 {∧}{{$\wedge$}}1 {∨}{{$\vee$}}1
+           {¬}{{$\neg$}}1 {⇒}{{$\Rightarrow$}}1 {∥}{{$\parallel$}}1 {⊥}{{$\bot$}}1
+           {→}{{$\rightarrow$}}1,
+}
+\lstnewenvironment{spthy}[1][]{\lstset{style=spthy,#1}}{}
+\newcolumntype{L}[1]{>{\raggedright\arraybackslash}p{#1}}
+\DeclareRobustCommand{\txout}[1]{\mbox{\setlength{\fboxsep}{0.8pt}\setlength{\fboxrule}{0.4pt}\fbox{\scriptsize\textbf{#1}}}}
+
+\input{mainmatter/policy-macros}
+
+\title{Following a Key Through Its Life:\\ Symbolic Verification of Key Management, IoT Provisioning, and Payment Channel Networks}
+\author{Sana Gul}
+\mail{sana.gul@imtlucca.it}
+\program{Cyber Security}
+\coordinator{Mirco Tribastone}
+\coordinatorinst{\IMT{}}
+\cycle{XXXIX}
+\pubyear{2027}
+
+\advisor{Prof.\ Riccardo Focardi}
+\advisorinst{Ca' Foscari University of Venice (Italy)}
+\coadvisor{Prof.\ Flaminia L. Luccio}
+\coadvisorinst{Ca' Foscari University of Venice (Italy)}
+\secondcoadvisor{Matteo Busi}
+\secondcoadvisorinst{Ca' Foscari University of Venice (Italy)}
+
+\firstreviewer{<Reviewer 1>}
+\firstreviewerinst{<Reviewer 1 institution>}
+\secondreviewer{<Reviewer 2>}
+\secondreviewerinst{<Reviewer 2 institution>}
+
+\begin{document}
+
+\renewcommand\baselinestretch{1}
+\baselineskip=14pt
+
+\frontmatter
+
+\pagestyle{empty}
+\maketitle{}
+\makereviewerspage{}
+\pagestyle{plain}
+
+\tableofcontents
+\listoffigures
+\listoftables
+\include{frontmatter/acknowledgement}
+\include{frontmatter/vita}
+\include{frontmatter/abstract}
+
+\mainmatter{}
+
+\include{mainmatter/1/introduction}
+\include{mainmatter/2/background}
+\include{mainmatter/3/keymgmt}
+\include{mainmatter/4/csr}
+\include{mainmatter/6/payment}
+\include{mainmatter/7/conclusion}
+
+\appendix
+\include{appendix/A/appA}
+
+\printbibliography{}
+\makecopyright{}
+
+\end{document}
