@@ -1,6 +1,6 @@
 \Title{Document’s title}
-\Author{Author’s name}
-\Language{en-GB}
-\Subject{The abstract or short description.}
-\Keywords{keyword1\sep keyword2\sep keyword3}
+\Author{Sana Gul}
+\Language{en-US}
+\Subject{PhD thesis on the symbolic verification of key management policies, IoT key provisioning and the Lightning Network with the Tamarin prover.}
+\Keywords{formal verification\sep Tamarin\sep key management\sep provisioning\sep Lightning Network}
 
