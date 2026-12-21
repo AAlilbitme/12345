@@ -1,9 +1,4 @@
-% Macros shared by Chapters 2 and 3 (key management policies).
-% Moved here from mainmatter/3/itasec.tex and mainmatter/5/nordsec.tex so that
-% the policy figures can be used in the Background chapter too.
-% Loaded in the preamble of thesis.tex.
 
-% Policy graphs (redrawn from the paper)
 \newcommand{\polPlain}{%
 \begin{tikzpicture}[node distance=9mm]
   \node[kt] (k1) {$K_1$};
@@ -73,8 +68,6 @@
 \newcommand{\pmk}{\textcolor{red!70!black}{$\ast$}}
 \newcommand{\op}[1]{\texttt{#1}}
 
-% Lattice of the 16 single-key policies. Argument: list of red nodes.
-% Void policies (U, D, UD) are gray, all others green.
 \newcommand{\policylattice}[1]{%
 \begin{tikzpicture}[x=0.95cm,y=0.85cm,
   pn/.style={draw,rounded corners=1pt,font=\tiny\ttfamily,inner sep=1.5pt,minimum width=6mm}]

@@ -1,7 +1,3 @@
-% !TEX root = ../../../thesis.tex
-% CONFIDENTIAL: unpublished work. Converted from paper/clean/sections/appendix.tex
-% Appendix A: Lemma Catalogue.  Every listing is copied verbatim from
-% tamarin/final/lightning.spthy or tamarin/final/lightning_aux.spthy (proof scripts omitted).
 \section{Lemma Catalogue}\label{ln:app:catalogue}
 {\footnotesize
 \setlength{\tabcolsep}{4pt}
@@ -81,7 +77,7 @@
 This section renders every lemma of Table~\ref{ln:tab:groups} in natural language and gives its
 exact \tamarin{} statement, so that the table can be checked against the theories. Two
 kinds of statements are given elsewhere: that of \code{Skipped_Requires_Compromise} is in
-Appendix~\ref{ln:lst:skipped}, and the seven helper lemmas of the general theorem are listed by name. The last subsection covers the lemmas of the auxiliary models.
+Appendix~\ref{ln:lst:skipped}, and the seven helper lemmas of the general theorem are listed by name. The last subsection covers the auxiliary-model lemmas.
 
 Unless stated otherwise, every lemma below is verified in \code{lightning.spthy}, the main model
 (channel layer, multi-hop routing in which one generic rule \code{Forward_HTLC} serves every hop
@@ -167,7 +163,6 @@ Section~\ref{ln:sec:core}; $y = h(x)$ is a payment hash and \texttt{ptr} a chann
 \par}
 \noindent The action facts of the channel layer are explained in Appendix~\ref{ln:app:channel}.
 
-% ---------------------------------------------------------------------------------- group 1
 \subsection{Invoice and Preimage (Group 1)}\label{ln:app:invoice}
 
 \paragraph{\texttt{Invoice\_Authenticates\_Settlement} (A)}
@@ -248,7 +243,6 @@ lemma Invoice_Released_Once [reuse]:
      ==> #i = #j"
 \end{spthy}
 
-% ---------------------------------------------------------------------------------- group 2
 \subsection{Lock Causality (Group 2)}\label{ln:app:lock}
 
 \paragraph{\texttt{Forward\_Requires\_Incoming} (A)}
@@ -286,7 +280,6 @@ lemma Offer_Requires_Invoice:
        | (Ex #r. LtkCompromised(R) @ #r)"
 \end{spthy}
 
-% ---------------------------------------------------------------------------------- group 3
 \subsection{Release Causality (Group 3)}\label{ln:app:release}
 
 \paragraph{\texttt{Claim\_Requires\_Release} (A)}
@@ -342,7 +335,6 @@ lemma Fulfilled_Source [reuse]:
        | (Ex #j. Skipped(p, x) @ #j & #j < #i)"
 \end{spthy}
 
-% ---------------------------------------------------------------------------------- group 4
 \subsection{Atomicity (Group 4)}\label{ln:app:atomicity}
 
 \paragraph{\texttt{Payment\_Atomicity\_Under\_Liveness} (A)}
@@ -470,7 +462,6 @@ lemma Distinct_Parties_Configuration:
       & not (Ex ptr y1 y2 #m #n. HTLCAdded(ptr, y1) @ #m & HTLCAdded(ptr, y2) @ #n & not (#m = #n))"
 \end{spthy}
 
-% ---------------------------------------------------------------------------------- group 5
 \subsection{Fees (Group 5)}\label{ln:app:fees}
 
 Amounts are local to a hop. \code{Forward_HTLC} receives the incoming amount, the fee and the
@@ -493,7 +484,6 @@ lemma Fee_Only_On_Successful_Forward [heuristic={route_info_first}]:
        & (Ex Prev Next #f. HTLCForwarded(Me, Prev, Next, ptrIn, ptrOut, y) @ #f & #f < #i)"
 \end{spthy}
 
-% ---------------------------------------------------------------------------------- group 6
 \subsection{Refund and Griefing (Group 6)}\label{ln:app:refund}
 
 \paragraph{\texttt{Refund\_Requires\_Timeout} (A)}
@@ -540,7 +530,6 @@ lemma Refund_Possible:
       & not (Ex ptr y1 y2 #m #n. HTLCAdded(ptr, y1) @ #m & HTLCAdded(ptr, y2) @ #n & not (#m = #n))"
 \end{spthy}
 
-% ---------------------------------------------------------------------------------- group 7
 \subsection{Wormhole (Group 7)}\label{ln:app:wormhole}
 
 \paragraph{\texttt{Wormhole\_Fee\_Theft\_Reachable} (E)}
@@ -601,7 +590,6 @@ Every wormhole skip happens after some party's long-term key was compromised (Le
 in Section~\ref{ln:sec:wormhole}); its statement is in Appendix~\ref{ln:lst:skipped}. It is also re-proved without the liveness
 restrictions (\texttt{make general}).
 
-% ---------------------------------------------------------------------------------- group 8
 \subsection{Intermediary Safety and Timing (Group 8)}\label{ln:app:safety}
 
 \subsubsection{Intermediary Safety}
@@ -710,7 +698,6 @@ lemma ForwardTimeGap [reuse]:
      ==> #j < #k"
 \end{spthy}
 
-% ---------------------------------------------------------------------------------- group 9
 \subsection{Hop Bypass (Group 9)}\label{ln:app:bypass}
 
 If the payment settles at the sender while a forwarder's own hop is refunded (its outgoing HTLC
@@ -923,7 +910,6 @@ family above, \code{OneOutcomePerHTLC}, \code{Ltk_Known_Implies_Compromised},
 \code{Fulfilled_Requires_Release}, \code{Refund_Requires_Timeout}, \code{Fulfilled_Source} and
 \code{Skipped_Requires_Compromise}.\par}
 
-% ---------------------------------------------------------------------------------- group 0
 \subsection{Channel Layer and Keys (Group 0)}\label{ln:app:channel}
 
 These lemmas concern the channel layer (Section~\ref{ln:sec:core-channels}) and the long-term keys.
@@ -1055,7 +1041,6 @@ lemma Cooperative_Close_Execution:
       & not (Ex ptr y1 y2 #m #n. HTLCAdded(ptr, y1) @ #m & HTLCAdded(ptr, y2) @ #n & not (#m = #n))"
 \end{spthy}
 
-% ---------------------------------------------------------------------------------- aux
 \subsection{Auxiliary Models}\label{ln:app:aux}
 
 The auxiliary models of \code{lightning_aux.spthy} are self-contained and are not composed with

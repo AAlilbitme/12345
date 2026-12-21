@@ -1,14 +1,9 @@
-% !TEX root = ../../../thesis.tex
-% CONFIDENTIAL: unpublished work. Converted from paper/clean/sections/02_overview.tex
 \section{Protocol Overview}\label{ln:sec:overview}
 
-% Boxed output numbers of Fig. 2 (used in this section only).
-% \txout is defined in thesis.tex, because it is used in a caption.
-
 The Lightning Network has two main parts. The \emph{payment channels} transfer
-funds quickly and efficiently between two participants with reduced interaction
+funds quickly and efficiently between two participants, while reducing how often they need to interact
 with a blockchain, after a comparatively expensive setup; the \emph{routing}
-protocol scales these pairwise payments to a whole network. In the channel,
+protocol lets these payments between pairs of users scale up to the whole network. In the channel,
 revocation keys protect against \emph{outdated states}; in routing, a payment
 hash and a deadline control the \emph{transfer}. They meet only in the
 commitment transaction, where an in-flight payment is an extra output subject
@@ -17,14 +12,14 @@ to the same revocation as the rest of the channel.
 \subsection{Payment Channels}\label{ln:sec:channel}
 A payment channel lets two agents \emph{commit} and \emph{revoke} a shared
 ``state'' tracking the balance of a multi-sig~\citep{bip11} \emph{common fund},
-effectively transferring coins between them. It is represented by valid
-transactions spending that fund. Careful signing (restricting transactions to
-agreed-upon shapes) and \emph{punishing} ensure that no agent can publish an
+which lets them transfer coins between each other. This is represented by valid
+transactions that spend from that fund. Careful signing, which restricts transactions to
+agreed-upon formats, and punishing make sure that no agent can publish an
 old, favourable state: a participant may unconditionally retrieve \emph{all}
-funds in the channel if its counterparty puts an old state on chain. In the
-Lightning Network, the state also tracks in-flight payments propagating beyond
+funds in the channel if their counterparty puts an old state on the blockchain. In the
+Lightning Network, the state also keeps track of in-flight payments that move beyond
 the channel, carried by \emph{hash time-locked contracts} (HTLCs;
-Section~\ref{ln:sec:routing}).
+see Section~\ref{ln:sec:routing}).
 
 \begin{figure}[t]
   \centering
@@ -54,83 +49,56 @@ Section~\ref{ln:sec:routing}).
 \end{figure}
 
 \subsubsection{The Transactions}\label{ln:sec:transactions}
-Figure~\ref{ln:fig:transaction} shows the commitment transaction held by Alice in an
-Alice-Bob channel, which enables unilateral closing; our model abstracts it,
-but its shape is worth keeping in mind. Outputs \txout{3} and \txout{4}
-redistribute the common fund between Alice and Bob; Outputs \txout{1} and
-\txout{2} lock the funds of in-flight payments. Unlike Bob's
-Output~\txout{3}, Output~\txout{4} is redeemable by Alice only after a relative
-timelock (CSV, for the \texttt{CheckSequenceVerify} opcode), which gives Bob
-the opportunity to redeem it with Alice's \emph{revocation key} ($rk_A$),
-initially hidden from Bob. Output~\txout{1} (resp.~\txout{2}) holds in-flight
-funds flowing towards Bob (resp.\ Alice). Besides punishment, these outputs are
-governed by a \emph{payment hash} and a timeout: to \emph{fulfil} the transfer,
-the receiver (Bob for Output~\txout{1}) needs the preimage of the payment hash;
-to prevent funds from being locked up, the output reverts to a regular output at
-block height $h_i$, an absolute timeout set with CLTV (the
-\texttt{CheckLockTimeVerify} opcode). The real Lightning Network separates the
-CLTV and CSV conditions with a two-stage construction, which
-Figure~\ref{ln:fig:transaction} collapses into a single output per HTLC. Our model
-keeps counterparts of Outputs~\txout{3} and~\txout{4} and of the revocation
-path only; HTLCs are resolved in the routing layer (Section~\ref{ln:sec:method}).
+Figure~\ref{ln:fig:transaction} shows the commitment transaction that Alice holds in an
+Alice-Bob channel. This transaction allows either party to close the channel on their own. Our model simplifies this process,
+but it is still useful to remember its structure. Outputs \txout{3} and \txout{4}
+split the shared funds between Alice and Bob. Outputs \txout{1} and
+\txout{2} hold the funds for payments that are still in progress. Unlike Bob's
+Output~\txout{3}, Output~\txout{4} can only be claimed by Alice after a relative
+timelock (CSV, which stands for \texttt{CheckSequenceVerify}). This gives Bob
+a chance to claim it using Alice's \emph{revocation key} ($rk_A$),
+which is initially hidden from him. Output~\txout{1} (and \txout{2}) holds in-flight
+funds moving toward Bob (or Alice, respectively). Besides serving as a penalty, these outputs are
+controlled by a \emph{payment hash} and a timeout. To \emph{fulfil} the transfer,
+the receiver (Bob, in the case of Output~\txout{1}) needs the preimage of the payment hash.
+To prevent the funds from being locked indefinitely, the output turns back into a regular output at
+block height $h_i$. This is an absolute timeout set with CLTV (the
+\texttt{CheckLockTimeVerify} opcode). In the actual Lightning Network, the
+CLTV and CSV conditions are handled with a two-stage process, which
+Figure~\ref{ln:fig:transaction} shows as a single output for each HTLC. Our model
+keeps only the equivalents of Outputs~\txout{3} and~\txout{4}, as well as the revocation
+path. HTLCs are handled in the routing layer (Section~\ref{ln:sec:method}).
 
 \subsubsection{The Protocol}\label{ln:sec:protocol}
 The lifecycle of a channel has five phases, which correspond, left to right, to
 Figure~\ref{ln:fig:lifecycle}.
 
 \paragraph{Opening}\label{ln:par:opening}
-To prevent griefing attacks, the opening establishes a first committed state
-before the common fund. After an unmodelled negotiation of the inputs of the
-common fund, Alice and Bob each sample a random revocation key ($rk^0_A$ and
-$rk^0_B$) and exchange their hashes. Relying on SegWit~\citep{bip141}, both
-compute the TXID of the common fund, an on-chain output locked by a 2-of-2
-multisig~\citep{bip11}, and exchange the signatures needed to spend it (e.g.,
-Bob signs the outputs of Figure~\ref{ln:fig:transaction};
-Section~\ref{ln:sec:core-channels} describes our abstraction). The witnesses for the
-common fund are then exchanged and the funding transaction is published; once
-it is on chain, the channel is ready.
+To prevent griefing attacks, the protocol begins by establishing an initial committed state before creating the common fund. After negotiating the inputs for the common fund, Alice and Bob each generate a random revocation key ($rk^0_A$ and $rk^0_B$) and exchange their hashes. Relying on SegWit~\citep{bip141}, both parties compute the transaction ID (TXID) of the common fund, which is an on-chain output secured by a 2-of-2 multisignature~\citep{bip11}. They then exchange the necessary signatures to spend the fund; for example, Bob signs the outputs as illustrated in Figure~\ref{ln:fig:transaction}. Further details are in Section~\ref{ln:sec:core-channels}, which describes our abstraction. The parties exchange witnesses for the common fund, and the funding transaction is published. Once it is confirmed on-chain, the channel is ready for use.
 
 \paragraph{Update}\label{ln:par:update}
-The parties pay each other off chain by exchanging signed commitment
-transactions. They first commit to a new state $n$ as in the opening (sampling
-$rk^n_A$ and $rk^n_B$, exchanging their hashes and the signatures), and only
-then revoke state $n-1$ by disclosing its revocation keys (e.g., $A$ sends
-$rk^{n-1}_A$ to $B$). Reversed, these steps would leave a party nothing to
-publish if its counterparty stopped responding (old state revoked, new one
-unsigned).
+The parties make off-chain payments by exchanging signed commitment transactions. They begin by committing to a new state $n$, similar to the opening process, which involves sampling $rk^n_A$ and $rk^n_B$, then exchanging their hashes and signatures. Only after this commitment do they revoke the previous state $n-1$ by disclosing its revocation keys; for example, $A$ sends
+$rk^{n-1}_A$ to $B$. If these steps were reversed, one party could end up with nothing to publish if their counterparty stopped responding—since the old state would be revoked and the new state would remain unsigned.
 
 \paragraph{Revocation}\label{ln:par:revocation}
 Alice retires state $n$ by giving $rk^n_A$ to Bob, proving that she will not use
-it: the key is useless unless Alice publishes that state. A commitment not yet
-revoked is a valid unilateral close, publishable without penalty; only
-publishing a revoked one triggers punishment.
+it. The key is useless unless Alice publishes that state. A commitment that has not yet been revoked constitutes a valid unilateral close, which can be published without penalty. Only the publication of a revoked commitment results in a punishment.
 
 \paragraph{Closing}\label{ln:par:closing}
-A \emph{cooperative} close is one transaction, signed by both parties, that
-sends the agreed final balance directly to their wallets: no scripts and no
-delay, the cheapest outcome for both. In a \emph{unilateral} close, either
-party publishes its current commitment alone; the CSV delay on its own
-Output~\txout{4} is a punishment window in which the counterparty can check
-whether the state was revoked and, if so, take that output outright.
-Unilateral closing thus disadvantages the publisher, and an honest party uses
-it only when its counterparty has stopped responding.
+A \emph{cooperative} close is a transaction that both parties sign, which sends the agreed final balance directly to their wallets. This process involves no scripts and no delays, making it the most cost-effective solution for both parties. 
+A \emph{unilateral} close occurs when one party independently publishes its current commitment. In this scenario, the
+CSV delay associated with its output~\txout{4} acts as a punishment window, allowing the other party to verify whether the state was revoked. If the state has been revoked, the counterparty can claim that output outright. 
+As a result, unilateral closing puts the publisher at a disadvantage, and an honest party should only resort to this option when their counterparty stops responding.
 
 \paragraph{Punishment}\label{ln:par:punishment}
-If a party publishes an old state, whose revocation key its counterparty
-knows, the latter can take the whole channel balance via the punishment
-paths of Figure~\ref{ln:fig:transaction}. Punishment is an \emph{active}
-defence: the defender must notice the fraud, send the punishment transaction
-and have it accepted within the CSV window. Failure to react makes the protocol
-trivially insecure~\citep{mccorry2019}.
+If one party publishes an old state of a channel, and the other party knows the revocation key, the latter can claim the entire channel balance by using the punishment paths shown in Figure~\ref{ln:fig:transaction}. This punishment mechanism is considered an \emph{active}
+defense; the defender must detect the fraud, send the punishment transaction, and ensure it is accepted within the CSV window. 
+If the defender fails to respond, the protocol becomes trivially insecure~\citep{mccorry2019}.
 
 \subsection{Multi-hop HTLC Routing}\label{ln:sec:routing}
-When the sender and recipient do \emph{not} share a channel, the payment is
-routed through intermediaries as in Figure~\ref{ln:fig:inflight}: it is a
-\emph{multi-hop} payment. As intermediaries are untrusted, each hop relays the
-payment in an HTLC conditioned on a single shared secret, the \emph{payment
-hash}, so that the payment either completes along the entire path or fails;
-the wormhole attack (below) breaks this for the hops between colluding
-intermediaries. Intermediaries earn a routing fee.
+When the sender and recipient do \emph{not} share a direct channel, the payment is routed through intermediaries, as illustrated in Figure~\ref{ln:fig:inflight}. This process is known as a 
+\emph{multi-hop} payment. Since intermediaries are untrusted, each hop relays the payment using a Hash Time-Locked Contract (HTLC) that is conditioned on a single shared secret, known as the \emph{payment
+hash}. This ensures that the payment either successfully completes along the entire path or fails entirely. However, the wormhole attack, which is described below, exploits this mechanism for hops between colluding intermediaries. In this scenario, intermediaries earn a routing fee for their services.
 
 \begin{example}[Path]\label{ln:ex:path}
 We will use the running example where $S$ sends money to $R$ through the
@@ -157,56 +125,26 @@ intermediaries, or \emph{forwarders}, $F_1$ to $F_n$:
 \end{figure}
 
 \paragraph{Locking}
-The receiver ($R$ in Ex.~\ref{ln:ex:path}) generates a preimage $x$, keeps it
-strictly secret, and sends the sender ($S$) an invoice with the hash $y = H(x)$
-and the requested amount $v$. The sender adds an HTLC to its channel with
-$F_1$, locking funds $v_0$ that a preimage $x'$ with $H(x') = y$ unlocks before
-the deadline $d_0$ (as in Figure~\ref{ln:fig:transaction}); after $d_0$, the payer
-may reclaim them. Each forwarder in turn locks funds under the same hash, with
-decreasing funds and deadlines, the routing fee $v_{k-1} - v_k$ going to $F_k$:
+The receiver ($R$ in Example~\ref{ln:ex:path}) generates a secret preimage $x$, and sends the sender (referred to as $S$) an invoice with the hash $y = H(x)$
+along with the requested amount $v$. The sender then creates a Hash Time-Locked Contract (HTLC) in its channel with the forwarder $F_1$, locking an amount $v_0$ that can be unlocked by providing a preimage $x'$ such that $H(x') = y$, before the deadline $d_0$ (as illustrated in Figure~\ref{ln:fig:transaction}). After the deadline $d_0$, the sender can reclaim the locked funds. Each forwarder subsequently locks funds under the same hash, with decreasing amounts and earlier deadlines. The routing fee $v_{k-1} - v_k$ is allocated to forwarder $F_k$.
 \begin{align}
   v_0 > v_1 > \cdots > v_n &= v \label{ln:eq:amounts}\\
   d_0 > d_1 > \cdots > d_n & \label{ln:eq:deadlines}
 \end{align}
-The funds have not moved yet: each HTLC is an additional conditional output in
-the two parties' current commitment transaction. $F_i$ can safely lock funds,
-since its incoming HTLC has a larger amount and a later deadline: if the
-outgoing HTLC is claimed, $F_i$ learns $x$ and still has time to unlock the
-incoming funds, keeping the difference as fee (Section~\ref{ln:sec:core-amounts}
-gives our abstraction of amounts and deadlines).
+The funds have not been moved yet. Each Hash Time-Locked Contract (HTLC) serves as an additional conditional output in the parties' current commitment transaction. The amount $F_i$ can safely lock depends on the incoming HTLC having a larger amount and a later deadline. If the outgoing HTLC is successfully claimed, $F_i$ learns the secret $x$ and still has time to unlock the incoming funds, retaining the difference as a fee. For more details on amounts and deadlines, refer to Section~\ref{ln:sec:core-amounts}.
 
 \paragraph{Release Round}
-The receiver reveals $x$ to the last forwarder to claim the final HTLC. Since
-every HTLC has the same preimage, each intermediary learns $x$ when the next hop
-claims from it and uses it to claim its incoming HTLC, keeping its fee: $x$
-propagates backward hop by hop until the sender's HTLC is settled. If a party
-fails to forward it and the timelock expires, the funds return to the party
-that locked them. Once $x$ is released, all HTLCs are settled if every
-intermediary claims its incoming HTLC in time; one that fails to do so after
-its outgoing HTLC was redeemed loses the forwarded amount, while the parties
-downstream are paid. Hence forwarders need liveness
+The receiver reveals the value $x$ to the last forwarder to claim the final HTLC. Since each HTLC has the same preimage, every intermediary learns $x$ when the next hop claims from it. They then use $x$ to claim their incoming HTLC while keeping their fee. This process lets $x$ propagate back through each hop until the sender's HTLC settles.
+
+If any party fails to forward $x$ and the timelock expires, the funds are returned to the party that initially locked them. Once $x$ is released, all HTLCs can settle, provided each intermediary claims its incoming HTLC in time. If an intermediary fails to do so after redeeming its outgoing HTLC, it loses the forwarded amount, while the subsequent parties still receive their payments. Therefore, forwarders must maintain liveness throughout the process
 (Remark~\ref{ln:rmk:deadlines}).
 
 \begin{remark}[Claiming and Liveness]\label{ln:rmk:claiming}
-Claiming can happen by mutual negotiation or by unilateral closing. Notably,
-unilateral closing also publishes $x$, as it is leaked by the closing
-transactions redeeming the HTLC.
+Claims can be made through mutual negotiation or unilateral closure. Importantly, unilateral closure also reveals $x$, since the closing transactions that redeem the HTLC disclose it.
 \end{remark}
 
 \begin{remark}[Decreasing Deadlines and Liveness]\label{ln:rmk:deadlines}
-Consider $F_i$ holding an incoming HTLC with deadline $d_{i-1}$ and an outgoing
-one with deadline $d_i$. If $F_{i+1}$ unilaterally claims the outgoing HTLC at
-$d_i$, $F_i$ learns $x$ as late as $d_i$ and is left the window
-$(d_i, d_{i-1})$ to settle its incoming one. This gap, the CLTV delta, is
-precisely the time reserved for $F_i$ to recover the funds: in case of
-unilateral close, forwarders need liveness to claim their incoming HTLC in this
-window~\citep{mccorry2019}.
+Consider $F_i$, which holds an incoming HTLC with a deadline $d_{i-1}$ and an outgoing one with a deadline $d_i$. If $F_{i+1}$ unilaterally claims the outgoing HTLC at $d_i$, $F_i$ only learns about $x$ at $d_i$ and has a window between $d_i$ and $d_{i-1}$ to settle its incoming HTLC. This gap, known as the CLTV delta, is the time $F_i$ has to recover the funds. In the case of a unilateral close, forwarders need to maintain liveness in order to claim their incoming HTLC during this window~\citep{mccorry2019}.
 \end{remark}
 
-Our model imposes this liveness as restriction T3
-(Section~\ref{ln:sec:restrictions}), without which intermediary safety fails
-(Section~\ref{ln:sec:timing}). Finally, as all HTLCs of a payment share the hash $y$,
-two colluding intermediaries can pass $x$ around the hops between them. In
-this wormhole attack~\citep{malavolta2019}, the payment completes while the
-bypassed hops are refunded and earn no fee (Sections~\ref{ln:sec:wormhole}
-and~\ref{ln:sec:bypass}).
+Our model enforces a liveness restriction, referred to as T3 (see Section~\ref{ln:sec:restrictions}). Without this restriction, intermediary safety is compromised (as discussed in Section~\ref{ln:sec:timing}). Additionally, since all HTLCs (Hash Time-Locked Contracts) in a payment share the same hash value, denoted as $y$, two colluding intermediaries can exchange the value $x$ between themselves during the transaction hops. This scenario gives rise to a wormhole attack~\citep{malavolta2019}, where the payment is completed while the intermediary hops that were bypassed are refunded and do not receive any fees (see Sections~\ref{ln:sec:wormhole} and~\ref{ln:sec:bypass}).

@@ -1,6 +1,3 @@
-% !TEX root = ../../../thesis.tex
-% CONFIDENTIAL: unpublished work. Converted from paper/clean/sections/appx_F3.tex
-% Listings moved out of the main text by the fit pass (F3): rules of Sec. V-A.
 \subsection{Channel Opening and Update}\label{ln:lst:update}
 
 These are the opening rule and the two rules of the update dance of
@@ -177,7 +174,7 @@ rule Sender_Offer_HTLC:
       !RouteInfo($Sender, $Forward1, ptrSF, y) ]
 \end{spthy}
 The settle round runs backwards on \code{Fulfilled} facts. The receiver's and the intermediary's
-settlement give the slot of the incoming channel back.
+settlements give the slot of the incoming channel back.
 \begin{spthy}
 rule Receiver_Fulfill_HTLC:
     [ Route($Prev, $Receiver, ptrIn, y),

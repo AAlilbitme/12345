@@ -1,7 +1,3 @@
-% !TEX root = ../../../thesis.tex
-% CONFIDENTIAL: unpublished work. Converted from paper/clean/sections/05a_model.tex
-% Sec. V (Verification of the Model): V-A The Core Model and V-B Verification Results.
-% Rules described here in prose are printed in sections/appx_F3.tex (Appendix B).
 \section{Verification of the Model}\label{ln:sec:verification}
 
 We describe the model (Section~\ref{ln:sec:core}), what we verified (Section~\ref{ln:sec:verified}) and the
@@ -11,38 +7,17 @@ Listings are verbatim; Appendix~\ref{ln:app:listings} prints further rules.
 \subsection{The Core Model}\label{ln:sec:core}
 
 \subsubsection{Payment Channels}\label{ln:sec:core-channels}
-A channel is identified by a fresh pointer \code{ptr} to its founding transaction. Our model
-tracks two mirror facts about this channel, \code{StateA} and \code{StateB}, one held by each
-party, each carrying the two balances (\code{fA}, \code{fB}), a state index~\code{n}, and that
-party's own revocation secret together with the corresponding commitment. The commitment is
-stored without its signature; signatures are checked when a state is installed
-(\code{Both_States_Committed} for the first, \code{Revoke_Old_Secret} for every later one) as
-\code{Eq} action facts, enforced by restriction \code{Equality}.
+A channel is identified by a fresh pointer, \code{ptr}, to its founding transaction. Our model tracks two corresponding states about this channel, \code{StateA} and \code{StateB}, one held by each party. Each state includes the two balances (\code{fA}, \code{fB}), a state index~\code{n}, and its holder's own revocation secret along with the corresponding commitment. The commitment is stored without its signature; signatures are verified when a state is installed (using \code{Both_States_Committed} for the first state and \code{Revoke_Old_Secret} for every subsequent state) as \code{Eq} action facts, enforced by the restriction \code{Equality}.
 
-The heart of the model is the \emph{update dance} (Appendix~\ref{ln:lst:update}): commit a new
-state first, then revoke the old one, so that the old state is never revoked until a fully
-signed new one exists. \code{Update_State} samples the next state index and both fresh
-revocation secrets, reads the new balances from the environment, and turns the two mirrors into
-two pending mirrors that keep the old state next to the new, signed one. Only afterwards does
-\code{Revoke_Old_Secret} install the new state, recording the old revocation secrets as
-persistent knowledge (\code{!RevokedSecret}) and the old commitments as linear one-shot tokens
-(\code{RevokedCommitmentUnspent}, Section~\ref{ln:par:single-spend}).
+The core of the model is the \emph{update dance} (Appendix~\ref{ln:lst:update}): first, a new state is committed, and then the old one is revoked. This ensures that the old state is never revoked until a fully signed new state exists. The rule \code{Update_State} samples the next state index and both new revocation secrets, retrieves the new balances from the environment, and transforms the two current states into two pending states that keep the old state alongside the new, signed one. Only after this does the rule \code{Revoke_Old_Secret} install the new state, recording the old revocation secrets as persistent knowledge (\code{!RevokedSecret}) and the old commitments as linear one-time tokens (\code{RevokedCommitmentUnspent}, Section~\ref{ln:par:single-spend}).
 
-\code{Lock_Funds_And_Open} mints the two mirrors, the persistent facts
-\code{!ValidOnChain(ptr)}, \code{!ChannelRecord(ptr,$A,$B)} and \code{!ChannelConnect} (one per
-direction), and the per-channel slot \code{Mutex(ptr)}. The remaining phases reuse these facts
-(Appendix~\ref{ln:lst:close}). A unilateral close spends the current mirror:
-\code{Publish_Current_A} turns \code{StateA} into an \code{OnChainDelayed} and an
-\code{OnChainInstant} output, and \code{Claim_Funds_A} later releases the delayed output to its
-owner; its action \code{CSVPassed} captures that time has passed. A cooperative close
-(\code{Honest_Close}) signs one shared settlement transaction instead, and punishment
-(\code{Publish_Revoked_A}, then \code{Punish_A}) transfers the whole channel to the honest party.
+The rule \code{Lock_Funds_And_Open} creates the two states, the persistent facts \code{!ValidOnChain(ptr)}, \code{!ChannelRecord(ptr,$A,$B)} and \code{!ChannelConnect} (one in each direction), and the per-channel mutex \code{Mutex(ptr)}. The subsequent phases reuse these facts (Appendix~\ref{ln:lst:close}).
+
+A unilateral close spends the current state: \code{Publish_Current_A} converts \code{StateA} into both an \code{OnChainDelayed} and an \code{OnChainInstant} output, while \code{Claim_Funds_A} later releases the delayed output to its owner; its action \code{CSVPassed} indicates that time has elapsed. A cooperative close (\code{Honest_Close}) signs a shared settlement transaction instead, whereas punishment (\code{Publish_Revoked_A}, followed by \code{Punish_A}) transfers the entire channel to the honest party.
 
 \subsubsection{Routing}\label{ln:sec:core-routing}
-Each direction of the routing layer (Section~\ref{ln:sec:routing}) has its own fact. HTLC
-offers travel forward as linear facts \code{Route($Prev,$Me,ptrIn,y)}, each also recorded in a
-persistent fact \code{!RouteInfo}; once an HTLC is redeemed, the preimage travels back as
-\code{Fulfilled(ptr,x)}. One generic forwarding rule serves any number of hops:
+Each direction of the routing layer (Section~\ref{ln:sec:routing}) has its own fact. HTLC offers travel forward as linear facts \code{Route($Prev,$Me,ptrIn,y)}, each also recorded in a persistent fact \code{!RouteInfo}. Once an HTLC is redeemed, the preimage travels back as \code{Fulfilled(ptr,x)}. A single generic forwarding rule accommodates any number of hops:
+
 \begin{spthy}
 rule Forward_HTLC:
     [ Route($Prev, $Me, ptrIn, y),
@@ -58,26 +33,11 @@ rule Forward_HTLC:
       Route($Me, $Next, ptrOut, y),
       !RouteInfo($Me, $Next, ptrOut, y) ]
 \end{spthy}
-It consumes the incoming \code{Route} fact, produces the outgoing one, takes the slot of the
-outgoing channel, and stores in \code{IntermediaryPending}
-everything the hop needs to settle or be refunded later. \code{$Next} is any party with which
-\code{$Me} shares a channel, so routes are built hop by hop and have no fixed length.
-\code{HTLCForwarded} identifies the hop in our lemmas, \code{HTLCAdded} feeds restriction
-\code{OneHTLCPerHashPerChannel}, and \code{FeeCharged} records the fee the hop expects; the
-\code{Neq} facts make the forwarder distinct from its neighbours and the two channels distinct.
+The rule \code{Forward_HTLC} consumes the incoming \code{Route} fact and produces the outgoing one. It takes the slot of the outgoing channel and stores everything the hop needs to settle or be refunded later in \code{IntermediaryPending}. The variable \code{$Next} represents any party with which \code{$Me} shares a channel, allowing routes to be built hop by hop without a fixed length. The action fact \code{HTLCForwarded} identifies each hop in our lemmas, while \code{HTLCAdded} is used by the restriction \code{OneHTLCPerHashPerChannel}. The action fact \code{FeeCharged} records the fee that the hop expects, and the \code{Neq} facts differentiate the forwarder from its neighbors and ensure that the two channels are distinct.
 
-The settle round runs backwards (Appendix~\ref{ln:lst:settle}). \code{Receiver_Create_Invoice}
-signs and sends a tagged invoice naming the receiver, the sender and the payment hash
-$y = h(x)$ of a fresh preimage~$x$, kept private in \code{ReceiverInv};
-\code{Sender_Offer_HTLC} checks the signature before offering the first HTLC.
-\code{Receiver_Fulfill_HTLC} consumes the last \code{Route} fact, checks that $x$ hashes to~$y$,
-emits \code{Redeemed(ptrIn,y)} and passes \code{Fulfilled(ptrIn,x)} upstream;
-\code{Intermediary_Settle} turns \code{IntermediaryPending} and \code{Fulfilled(ptrOut,x)} into
-\code{Fulfilled(ptrIn,x)}, recording \code{FeeEarned}. Both free \code{Mutex(ptrIn)};
-\code{Sender_Settle} closes the payment (\code{SenderSettled}). Once \code{Open_Timeout} times a
-channel out (an untimed event, Section~\ref{ln:sec:threat}), \code{Sender_Timeout_Refund} and
-\code{Intermediary_Timeout_Refund} refund its pending HTLC without punishment
-(\code{Refunded}) and free the slot.
+The settlement round operates in reverse (see Appendix~\ref{ln:lst:settle}). The rule \code{Receiver_Create_Invoice} signs and sends a tagged invoice, naming the receiver, the sender, and the payment hash $y = h(x)$, where $x$ is a fresh preimage kept private in \code{ReceiverInv}. The rule \code{Sender_Offer_HTLC} verifies the signature before offering the first HTLC. Next, \code{Receiver_Fulfill_HTLC} consumes the last \code{Route} fact, checks that $x$ hashes to $y$, emits \code{Redeemed(ptrIn,y)}, and passes \code{Fulfilled(ptrIn,x)} upstream. The rule \code{Intermediary_Settle} turns \code{IntermediaryPending} and \code{Fulfilled(ptrOut,x)} into \code{Fulfilled(ptrIn,x)}, recording \code{FeeEarned}. Both rules free \code{Mutex(ptrIn)}.
+
+Finally, \code{Sender_Settle} completes the payment, recording the action \code{SenderSettled}. Once \code{Open_Timeout} times a channel out (an untimed event; see Section~\ref{ln:sec:threat}), \code{Sender_Timeout_Refund} and \code{Intermediary_Timeout_Refund} refund its pending HTLC without punishment (action \code{Refunded}) and free the slot.
 
 \subsubsection{The Wormhole Rule}\label{ln:sec:core-skip}
 Besides the Dolev-Yao network and key compromise (\code{Compromise_Ltk}), the adversary has one
@@ -94,36 +54,12 @@ rule AttackerSkip:
         Eq(h(x), y) ]->
     [ Fulfilled(ptrSkip, x) ]
 \end{spthy}
-If two compromised parties, \code{ExitAtt} and \code{EntryAtt}, have added HTLCs for the same
-payment hash~$y$ on channels \code{ptrExit} and \code{ptrSkip}, \code{AttackerSkip} delivers the preimage released on \code{ptrExit} to \code{ptrSkip}. \code{EntryAtt} can then
-settle upstream, while the hops between \code{ptrSkip} and \code{ptrExit}, starting with
-\code{Skipped}, never see their outgoing HTLC fulfilled and can at best be refunded. The rule
-emits \code{Skipped(ptrSkip,x)} but neither \code{Redeemed} nor \code{FeeEarned}; it yields the
-wormhole trace of Section~\ref{ln:sec:wormhole} (\code{Wormhole_Fee_Theft_Reachable}).
+If two compromised parties, \code{ExitAtt} and \code{EntryAtt}, have added HTLCs for the same payment hash~$y$ on channels \code{ptrExit} and \code{ptrSkip}, the rule \code{AttackerSkip} delivers the preimage released on \code{ptrExit} to \code{ptrSkip}. This allows \code{EntryAtt} to settle upstream, while the intermediaries between \code{ptrSkip} and \code{ptrExit}, starting with \code{Skipped}, never see their outgoing HTLC fulfilled and can at best be refunded. The rule emits \code{Skipped(ptrSkip,x)} but neither \code{Redeemed} nor \code{FeeEarned}; it generates the wormhole trace described in Section~\ref{ln:sec:wormhole} (\code{Wormhole_Fee_Theft_Reachable}).
 
 \subsubsection{Amounts and Fees}\label{ln:sec:core-amounts}
-Amounts and fees are modelled per hop only. \code{Forward_HTLC} reads the incoming amount, the
-fee and the outgoing amount from the network as natural numbers and requires the incoming
-amount to equal the outgoing amount plus the fee, so this balance holds at every hop by
-construction. \code{Sender_Offer_HTLC}, the invoice and the \code{Route} facts carry no amount,
-so amounts are not chained along the path, and the model says nothing about end-to-end
-value, such as the amount the receiver obtains or the total fee the sender pays. We keep per-hop
-fees because the wormhole is a fee theft: \code{FeeCharged} is emitted when a forwarder locks
-its outgoing HTLC, \code{FeeEarned} only when it later claims its incoming one, and in the
-wormhole trace the bypassed honest hop emits only the first, although the
-sender settles and the receiver is paid. A hop whose key is never compromised earns a
-fee only once its outgoing HTLC is redeemed (Lemma~\ref{ln:lem:fee}). The fee is one per-hop
-quantity, not Lightning's \texttt{base\_fee + fee\_rate} formula.
+Amounts and fees are modeled per hop only. The rule \code{Forward_HTLC} reads the incoming amount, fee, and outgoing amount from the network as natural numbers and requires that the incoming amount equals the outgoing amount plus the fee. This balance is maintained at every hop by construction. The rule \code{Sender_Offer_HTLC}, the invoice, and the \code{Route} facts do not carry any amount, so amounts are not chained along the path, and the model does not address end-to-end value, such as the amount the receiver ultimately obtains or the total fee the sender pays. We maintain per-hop fees because the wormhole is a type of fee theft: \code{FeeCharged} is emitted when a forwarder locks its outgoing HTLC, while \code{FeeEarned} is emitted only when it later claims its incoming HTLC. In the wormhole trace, the bypassed honest hop emits only \code{FeeCharged}, even though the sender settles and the receiver is paid. A hop whose key is never compromised earns a fee only once its outgoing HTLC is redeemed (Lemma~\ref{ln:lem:fee}). The fee is a single per-hop quantity rather than following Lightning's \texttt{base\_fee + fee\_rate} formula.
 
-Three non-goals of Section~\ref{ln:sec:structure} show in the rules. \code{Forward_HTLC} has no
-\code{Wallet} premise and HTLCs do not change the balances in \code{StateA} and \code{StateB},
-so a forward never fails for lack of funds. Route information is kept in local state, not in
-layered encryption: the sender chooses only the first hop, each forwarder its next hop among its
-own channels, and the wormhole appears purely as fee theft, as also characterised
-in \citet{malavolta2019}. The mirrors abstract the output structure of
-Figure~\ref{ln:fig:transaction}, and the two-stage HTLC claim becomes a single transition; for the
-channel balance, the second stage's CSV delay and revocation path are enforced by
-\code{Publish_Current_A/B}, \code{Claim_Funds_A/B} and the punishment rules.
+Three non-goals from Section~\ref{ln:sec:structure} are reflected in the rules. The rule \code{Forward_HTLC} does not have a \code{Wallet} premise, and HTLCs do not modify the balances in \code{StateA} and \code{StateB}, so a forward never fails due to lack of funds. Route information is maintained in local state rather than in layered encryption: the sender selects only the first hop, while each forwarder chooses its next hop among its own channels. As a result, the wormhole appears purely as a form of fee theft, as also characterized in \citet{malavolta2019}. The mirrors abstract the output structure shown in Figure~\ref{ln:fig:transaction}, and the two-stage HTLC claim becomes a single transition. For the channel balance, the second stage's CSV delay and revocation path are enforced by \code{Publish_Current_A/B}, \code{Claim_Funds_A/B}, and the punishment rules.
 
 \subsection{Verification Results}\label{ln:sec:verified}
 
@@ -159,35 +95,18 @@ channel balance, the second stage's CSV delay and revocation path are enforced b
   \end{tabular}
 \end{table}
 
-Table~\ref{ln:tab:results} lists every verification run of our artifact, all obtained with \tamarin{} 1.10
-(which reports the \maude{} version used, 3.2, as unsupported) and reproduced on a laptop with a
-6\,GB heap limit (\texttt{MEM=6G}). The default mode (\texttt{make verify}) proves the safety
-lemmas about channels and payments (Sections~\ref{ln:sec:properties} to~\ref{ln:sec:wormhole},
-Appendix~\ref{ln:app:catalogue}) and that, if the sender settles, the forwarders at positions 1 to 6
-of a route are bypassed only if some key was compromised (Section~\ref{ln:sec:bypass-fixed}). Its exists-trace lemmas show that the model is not vacuous (channel updates, cooperative closes,
-refunds and honest multi-hop payments are reachable), that the assumptions of our safety lemmas
-matter (a payment without a matching invoice can settle once the receiver's key is compromised;
-a compromised intermediary can lose), and that the wormhole is reachable. \texttt{make general}
-drops T1 to T3 and proves the bypass theorem for routes of any length,
-for payments with a single offer per payment hash (Section~\ref{ln:sec:bypass-any}); since removing
-restrictions only adds traces, this all-traces result also holds in the default mode.
+Table~\ref{ln:tab:results} presents the results of every verification run of our artifact, all obtained with \tamarin{} 1.10 (which reports that the \maude{} version used, 3.2, is unsupported) and reproduced on a laptop with a 6\,GB heap limit (\texttt{MEM=6G}). The default mode (\texttt{make verify}) proves the safety lemmas regarding channels and payments (Sections~\ref{ln:sec:properties} to~\ref{ln:sec:wormhole} and Appendix~\ref{ln:app:catalogue}). It also proves that if the sender settles, the forwarders at positions 1 to 6 along a route are bypassed only if some key has been compromised (Section~\ref{ln:sec:bypass-fixed}).
 
-% The label sits before \paragraph so that it prints as "V-B" (IEEEtran would print "V-B0a").
+The exists-trace lemmas show that the model is not vacuous, confirming that channel updates, cooperative closes, refunds, and honest multi-hop payments are reachable. Additionally, they show that the assumptions underlying our safety lemmas matter: for instance, a payment without a corresponding invoice can settle once the receiver's key is compromised, and a compromised intermediary can lose funds. They also show that the wormhole is reachable.
+
+The command \texttt{make general} drops the restrictions T1 to T3 and proves the bypass theorem for routes of any length, for payments with a single offer per payment hash (Section~\ref{ln:sec:bypass-any}). Since removing restrictions only adds traces, this all-traces result also holds in the default mode.
+
 \phantomsection\label{ln:par:single-spend}%
 \paragraph{The Linear Single-Spend Discipline}
-We enforce the no-double-spend rule using linear facts. Our first
-\code{Publish_Revoked_A} lacked the linear premise \code{RevokedCommitmentUnspent}, so punishment was gated only by the persistent
-\code{!RevokedSecret} and could fire again and again for the same revoked state: if a party
-cheats, the honest party can take the channel funds many times. Lemmas like
-\code{No_Punishment_Without_Cheating} still pass, because a cheat is still required; what they
-miss is that punishment should happen only once. Now \code{Revoke_Old_Secret} also creates this
-token for both parties, and \code{Publish_Revoked_A} (symmetrically
-\code{Publish_Revoked_B}) must consume it, so a revoked commitment is punished only once. We
-found the same critical flaw in our initial routing layer: with the persistent
-\code{!ChannelConnect} alone, one channel could add unboundedly many HTLCs on the same output.
-The linear slot \code{Mutex(ptr)} fixes it: produced once at opening, consumed by adding an
-HTLC and given back when that HTLC is redeemed or refunded, it lets a channel carry at most one
-pending HTLC at a time and be reused, each time with a payment hash not used on it before
-(\code{OneHTLCPerHashPerChannel}). Adding a linear premise
-can remove exists-trace witnesses, so we re-ran \code{lightning.spthy} after both
-fixes: all 55 lemmas of \texttt{make verify} are verified, including the ten exists-trace lemmas.
+We enforce the no-double-spend rule using linear facts. Our initial version of \code{Publish_Revoked_A} lacked the linear premise \code{RevokedCommitmentUnspent}, so punishment was gated only by the persistent \code{!RevokedSecret}. This allowed the same revoked state to be punished repeatedly: if a party cheated, the honest party could take the channel funds multiple times. Although lemmas like \code{No_Punishment_Without_Cheating} still passed (since cheating is still required), they missed the principle that punishment should occur only once.
+
+To address this, \code{Revoke_Old_Secret} now also creates the token \code{RevokedCommitmentUnspent} for both parties, and \code{Publish_Revoked_A} (symmetrically, \code{Publish_Revoked_B}) must consume it, so a revoked commitment is punished only once.
+
+We also identified the same critical flaw in our initial routing layer: with the persistent \code{!ChannelConnect} alone, one channel could add an unbounded number of HTLCs on the same output. The linear slot \code{Mutex(ptr)} fixes this: it is produced once at the channel opening, consumed when an HTLC is added, and returned when that HTLC is redeemed or refunded. Thus a channel carries at most one pending HTLC at a time and can be reused, each time with a payment hash not used on that channel before (\code{OneHTLCPerHashPerChannel}).
+
+Adding a linear premise can remove exists-trace witnesses, so we re-ran \code{lightning.spthy} after both fixes: all 55 lemmas of \texttt{make verify} are verified, including the ten exists-trace lemmas.

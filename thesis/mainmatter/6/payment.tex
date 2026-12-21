@@ -1,25 +1,16 @@
-% !TEX root = ../../thesis.tex
-% Chapter 5 (folder 6). Unpublished work: "Formal Verification of the Lightning Network in Tamarin".
-% CONFIDENTIAL: this chapter describes work that has not been published.
-% Do not cite it as published and do not share it outside the thesis.
-%
-% Source: branch claude/admiring-newton-3iky09 of the 12345 repository,
-% paper/clean/sections/*.tex. The sections in sec/ are the paper text with
-% only mechanical changes (labels prefixed with ln:, citations in author-year
-% style, single-column figures). Text marked % NEW is new.
+
 
 \chapter{Verifying Stateful Protocols: the Lightning Network}\label{ch:payment}
 
 \noindent\textit{This chapter presents ongoing work that has not yet been published.}
 
 \bigskip
-% NEW. Opening that follows the bridge at the end of Chapter 4 (CSR).
-In the previous chapters the protocols were short, or the state was fixed once a key was created.
+
+In the earlier chapters, the protocols were quite short, or indeed the state was fixed once a key had been created.
 In this chapter we study a protocol where the state changes many times and where several parties depend on each other.
 We use the same tool and again rely on helper lemmas that Tamarin proves and then reuses.
-For the repeated updates we also use induction (Section~\ref{sec:tamarin:termination}).
+For the repeated updates we also make use of induction (Section~\ref{sec:tamarin:termination}).
 
-% From the abstract of the paper.
 The Lightning Network routes payments over chains of payment channels using
 hash time-locked contracts (HTLCs). One \tamarin{} theory models its channel
 layer (unboundedly many updates, revocation, punishment) and multi-hop routing
@@ -38,7 +29,7 @@ is refunded but earns no fee. For routes of any length, a hop of a settled
 payment whose hash is offered once is bypassed only if some long-term key is
 compromised. On a fixed route with three intermediaries, per-hop locks as in
 point time-locked contracts prevent bypassing the honest middle one when the
-sender is honest; plain HTLCs admit it. All results are machine-checked with \tamarin~1.10.
+sender is honest (plain HTLCs will admit that). All results are machine checked with \tamarin.
 
 \input{mainmatter/6/sec/01_intro}
 \input{mainmatter/6/sec/02_overview}
