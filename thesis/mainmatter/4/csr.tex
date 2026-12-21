@@ -87,7 +87,7 @@ The protocol is structured in three phases:
 (iii) a customized Noise-based authenticated key exchange between the device and the provisioning server, relayed by the manufacturer.
 The key exchange establishes a confidential session channel through which device-specific credentials are provisioned.
 
-Our design deliberately restricts the Noise framework to a simplified and computationally lightweight pattern while preserving strong mutual authentication and session-key secrecy.
+Our design deliberately restricts the Noise framework to a simplified and computationally lightweight pattern while preserving strong authentication and session-key secrecy.
 The resulting construction minimizes implementation complexity on resource-constrained microcontrollers and supports rigorous formal analysis.
 
 \begin{figure}[htbp]
@@ -233,7 +233,7 @@ In particular, we omit the explicit transcript hash and chaining key variables a
 Authentication is achieved via explicit AEAD verification rather than implicit transcript binding.
 
 Furthermore, static public keys are provisioned out-of-band during the manufacturing phase and are therefore not transmitted as part of the handshake itself.
-These design choices reduce implementation complexity and state management requirements while preserving the mutual authentication and session-key establishment properties required in our setting.
+These design choices reduce implementation complexity and state management requirements while preserving the authentication and session-key establishment properties required in our setting.
 
 \section{Formal Model}\label{sec:csr:model}
 
@@ -351,7 +351,8 @@ Thus, device long-term compromise alone does not invalidate the claims provided 
 
 \paragraph{Server compromise.}
 Server compromise is modeled by the action \texttt{RevealLtk(Server)}. It releases the server's long-term private key $s_r$.
-In this case, no attacks are possible as long as the device long-term secret remains confidential.
+In the analysis reported in the paper~\citep{gul2026csr}, no attacks are possible in this case as long as the device long-term secret remains confidential.
+This case is not among the three models described in Section~\ref{sec:csr:models}, whose security lemmas all exclude \texttt{RevealLtk(Server)}.
 However, if the device public key (equivalently, the device long-term secret)\footnote{In the model the device public key $S_i$ is known only to the server. It is never sent on the network, so the adversary can learn it only by learning $s_i$.} is also leaked, both session-key secrecy and authentication properties can be violated.
 This reflects the fact that the handshake includes a static-static Diffie-Hellman component, so compromising both static keys allows reconstruction of the derived key material.
 
@@ -368,10 +369,10 @@ not (Ex #j. RevealEph(Device) @ j)
 The formal analysis therefore shows that the protocol achieves:
 \begin{itemize}
   \item Session-key secrecy, provided that device ephemerals are not revealed and TLS integrity is preserved.
-  \item Authentication and provisioning secrecy, provided that TLS integrity is preserved and the device ephemeral secret remains confidential.
+  \item Authentication of the server to the device and provisioning secrecy, provided that TLS integrity is preserved and the device ephemeral secret remains confidential.
 \end{itemize}
 The results make explicit the minimal trust boundary required for secure provisioning: protection of ephemeral device secrets during execution and integrity of the TLS channel used during manufacturing.
-Under these assumptions, the model establishes confidentiality of the provisioned secret and agreement between device and server on successful completion.
+Under these assumptions, the model establishes confidentiality of the provisioned secret and that a device completing the protocol agrees with the server on that secret.
 
 \section{The Tamarin Models in Detail}\label{sec:csr:models}
 
@@ -444,6 +445,7 @@ Each model file contains four lemmas.
   \item \texttt{executable} is a sanity lemma. It shows that the protocol can complete when nothing is compromised.
   \item \texttt{session\_key\_secrecy} states that the session key $k_2$ obtained by the device is never known to the adversary.
   \item \texttt{authentication} states that if the device completes with a secret, then the server provisioned that same secret to that same device and manufacturer before.
+  This is authentication of the server to the device; the converse property, authentication of the device to the server, is not among the verified lemmas.
   \item \texttt{provisioning\_secrecy} states that the provisioned device secret is never known to the adversary.
 \end{itemize}
 As an example, the authentication lemma of the baseline model is the following:
@@ -490,26 +492,7 @@ This is how cross-manufacturer interference is eliminated.
 \paragraph{Results.}
 We re-ran the three models with Tamarin 1.10.0.
 All lemmas are verified in all three files.
-Table~\ref{tab:csr:steps} gives the number of proof steps for each lemma.
 Each file takes one to two minutes.
-
-\begin{table}[htbp]
-  \centering
-  \small
-  \resizebox{\textwidth}{!}{%
-  \begin{tabular}{lccc}
-    \toprule
-    Lemma & \texttt{NoCompromise} & \texttt{Device-compromise} & \texttt{TLSleak}\\
-    \midrule
-    \texttt{executable} & 8 & 8 & 8\\
-    \texttt{session\_key\_secrecy} & 27 & 14 & 14\\
-    \texttt{authentication} & 99 & 69 & 69\\
-    \texttt{provisioning\_secrecy} & 24 & 126 & 126\\
-    \bottomrule
-  \end{tabular}}
-  \caption{Proof steps for each lemma. All lemmas are verified.}
-  \label{tab:csr:steps}
-\end{table}
 
 \subsection{Reproducibility}
 
