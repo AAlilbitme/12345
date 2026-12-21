@@ -832,31 +832,49 @@ Each contains a cross-type wrap or unwrap permission, showing that analyzing the
 Requiring secrecy and integrity gives 22 minimal flawed policies for $K_1$ alone, but only 16 for both types: larger attacks on one type may contain smaller attacks on the other.
 The following criterion excludes these 16 patterns.
 
-Write $\op{W}_{K_i,K_j}$ and $\op{U}_{K_i,K_j}$ for permissions in which a key of type $K_i$ acts on a key of type $K_j$, and $\op{E}_{K_i}$, $\op{D}_{K_i}$ for operations on data.
-Let $i,j \in \{1,2\}$.
-For $i \neq j$, define
+Write $\mathtt{W_{K_i,K_j}}$ and $\mathtt{U_{K_i,K_j}}$ for
+permissions in which a key of type $\mathtt{K_i}$ acts on a key of type
+$\mathtt{K_j}$, and $\mathtt{E_{K_i}},\mathtt{D_{K_i}}$ for operations
+on data. Let $i,j\in\{1,2\}$. For $i\ne j$, define
 \[
-  \mathcal{B}_{i,j} = \left\{ \op{W}_{K_j,K_j}\,\op{U}_{K_j,K_i},\ \op{W}_{K_j,K_i}\,\op{U}_{K_j,K_j} \right\}.
+\mathcal{B}_{i,j} =
+\left\{
+  \mathtt{W_{K_j,K_j}\,U_{K_j,K_i}},
+  \mathtt{W_{K_j,K_i}\,U_{K_j,K_j}}
+\right\}.
 \]
 Thus, secrecy and integrity hold for both key types exactly when
-\begin{multline*}
-  \neg\Big( \bigvee_{i,j} \big( \op{W}_{K_i,K_j}\op{D}_{K_i} \subseteq P \vee \op{U}_{K_i,K_j}\op{E}_{K_i} \subseteq P \big) \\
-  \vee \bigvee_{i \neq j}\ \bigvee_{B \in \mathcal{B}_{i,j}} \big( B\,\op{D}_{K_i} \subseteq P \vee B\,\op{E}_{K_i} \subseteq P \big) \Big).
-\end{multline*}
+\[
+\neg\Bigl(
+\bigvee_{i,j}\bigl(
+  \mathtt{W_{K_i,K_j}\,D_{K_i}}\subseteq P
+  \vee
+  \mathtt{U_{K_i,K_j}\,E_{K_i}}\subseteq P
+\bigr)
+\;\vee\;
+\bigvee_{i\ne j}\bigvee_{B\in\mathcal{B}_{i,j}}\bigl(
+  B\,\mathtt{D_{K_i}}\subseteq P
+  \vee
+  B\,\mathtt{E_{K_i}}\subseteq P
+\bigr)
+\Bigr).
+\]
 The first disjunction captures eight direct two-permission patterns; the second captures eight additional three-permission patterns involving both key types.
 With a single key type, the criterion reduces to $\neg(\op{WD} \subseteq P \vee \op{UE} \subseteq P)$, as in Section~\ref{sec:kmp:logic}.
 
-For example, $\op{W}_{K_1,K_2}\,\op{U}_{K_1,K_1}\,\op{D}_{K_2}$ is a minimal pattern captured by the second disjunction.
+For example, $\mathtt{W_{K_1,K_2}\,U_{K_1,K_1}\,D_{K_2}}$ is a minimal pattern captured by the second disjunction.
 Under this policy, a $K_2$ key can be re-imported as $K_1$, making the same key material available under both types.
-Acting as $K_1$, the re-imported key then wraps another $K_2$ key; acting as $K_2$, it decrypts the resulting ciphertext, revealing that key.
+It then wraps another $K_2$ key as $K_1$ and decrypts the ciphertext as $K_2$, revealing that key.
 
 Maximal policies preserving $K_1$ secrecy can contain all four policy-controlled operations.
 For example,
 \[
-  \op{W}_{K_2,K_2}\,\op{W}_{K_1,K_2}\,\op{U}_{K_2,K_2}\,\op{U}_{K_2,K_1}\,\op{U}_{K_1,K_2}\,\op{U}_{K_1,K_1}\,\op{E}_{K_2}\,\op{E}_{K_1}\,\op{D}_{K_2}\,\op{D}_{K_1}
+\mathtt{W_{K_2,K_2}\,W_{K_1,K_2}\,U_{K_2,K_2}\,U_{K_2,K_1}\,
+U_{K_1,K_2}\,U_{K_1,K_1}\,E_{K_2}\,E_{K_1}\,D_{K_2}\,D_{K_1}}
 \]
-preserves secrecy of $K_1$ because $K_1$ keys are never wrapped.
-It does not preserve $K_1$ integrity, since $\op{U}_{K_1,K_1}\,\op{E}_{K_1} \subseteq P$.
+preserves secrecy of $\mathtt{K_1}$ because $\mathtt{K_1}$ keys are never
+wrapped. It does not preserve $\mathtt{K_1}$ integrity, since
+$\mathtt{U_{K_1,K_1}\,E_{K_1}}\subseteq P$.
 
 Exhaustive exploration is practical only for small bounded policy spaces, whose size grows exponentially with the number of key types.
 The workflow can also generate and analyze a specific finite policy without enumerating the surrounding space.

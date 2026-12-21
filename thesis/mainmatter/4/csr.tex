@@ -90,31 +90,43 @@ The key exchange establishes a confidential session channel through which device
 Our design deliberately restricts the Noise framework to a simplified and computationally lightweight pattern while preserving strong authentication and session-key secrecy.
 The resulting construction minimizes implementation complexity on resource-constrained microcontrollers and supports rigorous formal analysis.
 
-\begin{figure}[htbp]
-  \centering
-  \footnotesize
-  \begin{tikzpicture}[x=1cm,y=-0.62cm]
-    \node[font=\footnotesize\bfseries] at (0,0) {Device $\mathcal{D}$};
-    \node[font=\footnotesize\bfseries] at (3,0) {Manuf.\ $\mathcal{M}$};
-    \node[font=\footnotesize\bfseries] at (6,0) {Server $\mathcal{S}$};
-    \node[font=\scriptsize\itshape] at (0,0.7) {no initial secrets};
-    \node[font=\scriptsize\itshape] at (3,0.7) {untrusted relay};
-    \node[font=\scriptsize\itshape] at (6,0.7) {trusted};
-    \foreach \x in {0,3,6} \draw[dashed] (\x,1.1) -- (\x,15.5);
-    \node[font=\scriptsize\itshape,fill=white] at (3,1.2) {Phase 1: Secure Channel Establishment};
-    \draw[{Stealth}-{Stealth}] (3,2.3) -- node[above,font=\scriptsize]{Mutual TLS} node[below,font=\tiny\itshape]{integrity assumed} (6,2.3);
-    \node[font=\scriptsize\itshape,fill=white] at (3,3.3) {Phase 2: Firmware Installation};
-    \draw[-{Stealth}] (3,4.4) -- node[above,font=\scriptsize]{Firmware Request} (6,4.4);
-    \draw[-{Stealth}] (6,5.6) -- node[above,font=\scriptsize]{Firmware Image, $s_i$} (3,5.6);
-    \node[font=\scriptsize,align=center] at (1.5,7.3) {Flash firmware\\Disable debug\\Functional tests};
-    \node[font=\scriptsize\itshape,align=center,fill=white] at (3,9.3) {Phase 3: Authenticated Key Exchange\\(Noise Handshake, $\mathcal{M}$ as relay)};
-    \draw[-{Stealth}] (0,11.2) -- node[above,font=\scriptsize]{$E_i, \tau_1$} (3,11.2);
-    \draw[-{Stealth}] (3,12.4) -- node[above,font=\scriptsize]{$E_i, \tau_1$} (6,12.4);
-    \draw[-{Stealth}] (6,13.6) -- node[above,font=\scriptsize]{$\mathsf{AEAD\_Enc}_{k_1}(E_r), \tau_2$} (3,13.6);
-    \draw[-{Stealth}] (3,14.8) -- node[above,font=\scriptsize]{$\mathsf{AEAD\_Enc}_{k_1}(E_r), \tau_2$} (0,14.8);
-    \node[font=\scriptsize\itshape] at (0,16.2) {$e_i$ kept secret};
-  \end{tikzpicture}
-  \caption{Provisioning protocol. The server is trusted and the manufacturer computer is not; the security results assume TLS integrity and the secrecy of the device ephemeral $e_i$.}
+\begin{figure}[t]
+\centering
+\resizebox{\dimexpr 2\textwidth/3\relax}{!}{
+\begin{tikzpicture}[
+    >=Stealth,
+    node distance=2.8cm,
+    every node/.style={font=\small}
+]
+
+\node (D) at (0,0.8) {\parbox{1cm}{\centering \textbf{Device} \\[0.2cm] \textbf{$\mathcal{D}$} \\ ~ }};
+\node (M) at (5,0.8) {\parbox{2cm}{\centering \textbf{Manufacturer} \\[0.2cm] \textbf{$\mathcal{M}$} \\ ~}};
+\node (S) at (10,0.8) {\parbox{1cm}{\centering \textbf{Server} \\[0.2cm] \textbf{$\mathcal{S}$} \\ ~ }};
+
+\draw[dashed] (D) -- (0,-10.8);
+\draw[dashed] (M) -- (5,-10.8);
+\draw[dashed] (S) -- (10,-10.8);
+
+\node[fill=white] at (5,-0.8) {\textit{Phase 1: Secure Channel Establishment}};
+\draw[<->] (5,-1.7) -- (10,-1.7) node[midway,above] {Mutual TLS};
+
+\node[fill=white] at (5,-2.4) {\textit{Phase 2: Firmware Installation}};
+\draw[->] (5,-3.4) -- (10,-3.4) node[midway,above] {Firmware Request};
+\draw[<-] (5,-4.2) -- (10,-4.2) node[midway,above] {Firmware Image, $s_i$};
+\node at (2.5,-5) {Flash firmware};
+\node at (2.5,-5.6) {Disable debug};
+\node at (2.5,-6.2) {Functional tests};
+
+\node[fill=white] at (5,-7.2) {\textit{Phase 3: Authenticated Key Exchange (Noise Handshake, $\mathcal{M}$ as relay)}};
+
+\draw[->] (0,-8.4) -- (5,-8.4) node[midway,above] {$E_i, \tau_1$};
+\draw[->] (5,-9.2) -- (10,-9.2) node[midway,above] {$E_i, \tau_1$};
+
+\draw[->] (10,-10) -- (5,-10) node[midway,above] {$\mathsf{AEAD\_Enc}_{k_1}(E_r), \tau_2$};
+\draw[->] (5,-10.8) -- (0,-10.8) node[midway,above] {$\mathsf{AEAD\_Enc}_{k_1}(E_r), \tau_2$};
+
+\end{tikzpicture}}
+\caption{Provisioning protocol. The server is trusted and the manufacturer computer is not; the security results assume TLS integrity and the secrecy of the device ephemeral $e_i$.}
   \label{fig:csr:protocol}
 \end{figure}
 
