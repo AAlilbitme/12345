@@ -20,8 +20,8 @@ Each fixed-position theorem names the route up to the bypassed forwarder and the
 one position only; the general theorem quantifies over any forward of the payment hash instead.
 
 \begin{theorem}[Bypass Resistance at Any Position]\label{ln:thm:anyhop}
-If a sender settles a payment with preimage $x$ on its channel $p_{SF}$, every HTLC on $h(x)$
-is offered on $p_{SF}$, and some forwarder of an HTLC on $h(x)$, at any position, has its hop
+If a sender settles a payment with preimage $x$ on its channel $p_{SF}$, every sender offer of an HTLC on $h(x)$
+is on $p_{SF}$, and some forwarder of an HTLC on $h(x)$, at any position, has its hop
 refunded, then some party's long-term key was compromised.
 \end{theorem}
 \begin{spthy}
@@ -55,11 +55,11 @@ The lemmas \code{Root_First}, \code{Next_Is_Child} and \code{Route_Redeemed_Gen}
 The theorem then takes seven proof steps. Assume no compromise. By \code{Route_Redeemed_No_Compromise}, the incoming HTLC \code{pIn} of the bypassed forwarder is redeemed. By \code{Redeemed_Source}, this redemption is either the settlement of a forward from \code{pIn}, which \code{Forward_Unique_Per_Incoming}, \code{SettledHop_From_Forward} and \code{No_Settle_And_Refund_Same_Hop} rule out given \code{RefundHop(pIn,pOut,h(x))}, or a fulfillment by the receiver, which \code{No_Fulfill_On_Forwarded_Incoming} rules out.
 
 \paragraph{General Mode and Trace Inclusion}
-The theorem is proved in a separate mode of the same theory, \texttt{make general} (flags in Appendix~\ref{ln:app:catalogue}). This mode enables the general lemmas and removes the restrictions T1, T2 and T3. Removing restrictions only adds traces, so any all-traces property proved in this mode also holds in the full model. The run proves the theorem together with all 23 \code{[reuse]} lemmas available in this mode (24/24 verified), so no lemma proved under the removed restrictions is reused (for example, \code{ForwardTimeGap}, derived from T2, is not a \code{[reuse]} lemma in this mode). Bypass resistance for single-offer payments therefore does not depend on T1, T2 or T3.
+The theorem is proved in a separate mode of the same theory, \texttt{make general} (flags in Appendix~\ref{ln:app:catalogue}). This mode enables the general lemmas and removes the restrictions T1, T2, and T3. Removing restrictions only adds traces, so any all-traces property proved in this mode also holds in the full model. The run proves the theorem together with all 23 \code{[reuse]} lemmas available in this mode (24/24 verified), so no lemma proved under the removed restrictions is reused (for example, \code{ForwardTimeGap}, derived from T2, is not a \code{[reuse]} lemma in this mode). Bypass resistance for single-offer payments therefore does not depend on T1, T2 or T3.
 
 \subsection{Caveats}\label{ln:sec:bypass-caveats}
 
-\emph{Single-offer premise and liveness restrictions.} Theorem~\ref{ln:thm:anyhop} is proved only for payments whose hash is offered on a single channel. If the same hash is offered on multiple channels, several routes can carry it, and the theorem says nothing about a forwarder on such a payment. The fixed-position theorems do not require this premise, because they specify the route from the channel of the settling sender; for such payments, they cover positions 1 to 6 of that route. They are proved with T1, T2 and T3 in place, and we have not checked them without these restrictions. Therefore, for such payments, bypass resistance at positions 1 to 6 depends on the liveness restrictions; only Theorem~\ref{ln:thm:anyhop} (single-offer payments) is shown to hold without them.
+\emph{Single-offer premise and liveness restrictions.} Theorem~\ref{ln:thm:anyhop} is proved only for payments whose hash is offered on a single channel. If the same hash is offered on multiple channels, several routes can carry it, and the theorem says nothing about a forwarder on such a payment. The fixed-position theorems do not require this premise, because they specify the route from the channel of the settling sender; for such payments, they cover positions 1 to 6 of that route. They are proved with T1, T2, and T3 in place, and we have not checked them without these restrictions. Therefore, for such payments, bypass resistance at positions 1 to 6 depends on the liveness restrictions; only Theorem~\ref{ln:thm:anyhop} (single-offer payments) is shown to hold without them.
 
 \emph{Weak conclusion.} All bypass theorems conclude only that some party's long-term key was compromised during the trace. They do not specify which party (for example, it could be a neighbor of the bypassed forwarder, as in the wormhole), nor that the compromise occurred before the settlement or the refund. Only Lemma~\ref{ln:lem:skip} orders the compromise before the skip.
 

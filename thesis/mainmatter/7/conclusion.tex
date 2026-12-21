@@ -11,7 +11,7 @@ We compiled each policy edge corresponding to a particular cryptographic operati
 Tamarin found the expected attacks on flawed policies, such as wrap-then-decrypt.
 Second, we presented a policy-parametric workflow.
 Given a finite policy, \texttt{PolicyCompiler} generates the corresponding Tamarin artifacts, security properties, sanity checks, and policy-specific invariants needed for automated proof search.
-We exhaustively analyzed all one-key policies and all 4096 two-key policies.
+We exhaustively analyzed all single-key policies and all 4096 two-key policies.
 The analysis exposes a close interaction between key secrecy and integrity: violations of either property can enable attacks on the other.
 This answers RQ1.
 
@@ -44,8 +44,7 @@ The same techniques carried over from key management to payment channels, but no
 This answers RQ4.
 
 Taken together, the three studies show that the main difficulty in verifying these systems lies less in stating the security properties than in making their proofs go through.
-Proof automation depended on carefully constructed invariants that Tamarin itself proved, so that none of them became a hidden assumption.
-Techniques that sufficed for the key management models, whose state does not change once a key is created, did not carry over directly to the stateful Lightning model, which needed induction and many reused helper lemmas.
+Each class of models needed its own proof guidance, and the guidance that sufficed for the key management models, whose state does not change once a key is created, was not enough for the stateful Lightning model.
 Finally, the structure of a model, such as how state and messages are represented, often decided whether verification terminated at all.
 Modeling choices made for the sake of automation must therefore be stated together with what they exclude, as we have tried to do for the restrictions and abstractions used in each chapter.
 

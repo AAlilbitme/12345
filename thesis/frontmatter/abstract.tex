@@ -13,7 +13,7 @@ Second, we design a lightweight provisioning protocol for low-cost IoT devices w
 The analysis makes the minimal trust boundary explicit: the device's ephemeral secrets must be protected, and the manufacturing channel must preserve integrity.
 
 Third, we model the channel layer and multi-hop routing of the Lightning Network in one Tamarin theory, for routes of any length and an adversary that can compromise long-term keys.
-We prove that only cheating or compromised parties are punished and that preimages stay secret; under three liveness restrictions, we prove intermediary safety and payment atomicity, and we show that timely claiming is necessary.
+We prove that only cheating or compromised parties are punished and that preimages stay secret; under three liveness restrictions, we prove intermediary safety and, in runs without key compromise, payment atomicity, and we show that timely claiming is necessary.
 We reproduce the wormhole attack and prove that bypassing a hop requires some key compromise when the payment hash is offered once.
 
 Across the three domains, we identify why Tamarin fails to terminate and which techniques make it terminate: source lemmas, generated helper invariants, induction and per-lemma heuristics.

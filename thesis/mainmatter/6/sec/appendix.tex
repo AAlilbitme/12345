@@ -3,7 +3,7 @@
 \setlength{\tabcolsep}{4pt}
 \renewcommand{\arraystretch}{1.05}
 \begin{longtable}{@{}rL{2.75cm}L{\dimexpr\textwidth-4.4cm\relax}c@{}}
-  \caption[Lemma groups of \texttt{lightning.spthy}]{Lemma groups of \texttt{lightning.spthy}; the circled numbers in
+  \caption[Lemma groups of \texttt{lightning.spthy}.]{Lemma groups of \texttt{lightning.spthy}; the circled numbers in
     Figures~\ref{ln:fig:inflight} and~\ref{ln:fig:wormhole} refer to groups 1 to 7. A: all-traces;
     E: exists-trace. Unmarked rows: the 55 lemmas of \texttt{make verify}, all verified
     (32 all-traces safety lemmas, the 13 hop-bypass lemmas of group 9, 9 exists-trace lemmas
@@ -75,9 +75,9 @@
 \end{longtable}}
 
 This section renders every lemma of Table~\ref{ln:tab:groups} in natural language and gives its
-exact \tamarin{} statement, so that the table can be checked against the theories. Two
-statements are not repeated here: that of \code{Skipped_Requires_Compromise}, which is in
-Appendix~\ref{ln:lst:skipped}, and those of the seven helper lemmas of the general theorem, which are listed by name only. The last subsection covers the auxiliary-model lemmas.
+exact \tamarin{} statement, so that the table can be checked against the theories. Eight
+statements are not printed here: that of \code{Skipped_Requires_Compromise}, which is in
+Section~\ref{ln:lst:skipped}, and those of the seven helper lemmas of the general theorem, which are listed by name only. The last subsection covers the auxiliary-model lemmas.
 
 Unless stated otherwise, every lemma below is verified in \code{lightning.spthy}, the main model
 (channel layer, multi-hop routing in which one generic rule \code{Forward_HTLC} serves every hop
@@ -91,20 +91,19 @@ E for an exists-trace witness (reachability or non-vacuity).
 
 All results were obtained with \tamarin{} 1.10 and are reproduced by \texttt{make all}.
 \texttt{make verify} proves all 55 lemmas of the full model, i.e., with all nine restrictions in
-place, including the liveness restrictions T1, T2 and T3 (32 all-traces safety lemmas, 13
+place, including the liveness restrictions T1, T2, and T3 (32 all-traces safety lemmas, 13
 hop-bypass lemmas, 9 exists-trace lemmas found automatically, and
 \code{Wormhole_Fee_Theft_Reachable}, replayed from a saved 116-step proof). \texttt{make general}
-proves the 24 lemmas of the any-length theorem in the model without the three liveness
+proves the 24 lemmas of the general mode (the any-length theorem, its seven helpers, and 16 re-proved lemmas) in the model without the three liveness
 restrictions. \texttt{make aux} proves the 21 lemmas of \code{lightning_aux.spthy}, and
 \texttt{make necessity} removes one liveness restriction at a time (Table~\ref{ln:tab:necessity}).
 
 \emph{Running a single check.} A lemma is checked on its own by calling \tamarin{} on its file
 with \texttt{-{}-prove=} followed by the lemma name, and with the flags of its mode; an auxiliary
-model is proved as a whole with its flag and \texttt{-{}-prove}. For example, for a lemma of
-\texttt{make verify}, a lemma of the general mode and the CLTV model:
+model is proved as a whole with its flag and \texttt{-{}-prove}. For example, the following commands check a lemma of
+\texttt{make verify}, a lemma of the general mode, and the CLTV model:
 {\footnotesize
 \begin{verbatim}
-make all
 tamarin-prover lightning.spthy --prove=ForwardTimeGap
 tamarin-prover lightning.spthy -D=GENERAL -D=NO_IMC \
   -D=NO_OTF -D=NO_RBT -D=NECESSITY \
@@ -161,7 +160,7 @@ Section~\ref{ln:sec:core}; $y = h(x)$ is a payment hash and \texttt{ptr} a chann
   \item $K(x)$: the adversary knows the term $x$.
 \end{itemize}
 \par}
-\noindent The action facts of the channel layer are explained in Appendix~\ref{ln:app:channel}.
+\noindent The action facts of the channel layer are explained in Section~\ref{ln:app:channel}.
 
 \subsection{Invoice and Preimage (Group 1)}\label{ln:app:invoice}
 
@@ -544,7 +543,7 @@ proof. The statement, in the pretty-printed notation of \tamarin{}, is shown in
 Figure~\ref{ln:fig:wormhole-lemma}. In the PTLC model of \code{lightning_aux.spthy}, the
 corresponding wormhole around an honest hop is unreachable (\code{No_Wormhole_Around_Honest_Hop}),
 while the HTLC baseline reaches it (\code{Wormhole_Around_Honest_Hop}); see
-Appendix~\ref{ln:app:aux}.
+Section~\ref{ln:app:aux}.
 
 \begin{figure}[!t]
 \begin{spthy}[basicstyle=\ttfamily\footnotesize]
@@ -578,7 +577,7 @@ lemma Wormhole_Fee_Theft_Reachable:
         ((HTLCAdded( ptr, y1 ) @ #m) ∧ (HTLCAdded( ptr, y2 ) @ #n)) ∧
         (¬(#m = #n))))"
 \end{spthy}
-  \caption[Statement of \texttt{Wormhole\_Fee\_Theft\_Reachable}]{Statement of \texttt{Wormhole\_Fee\_Theft\_Reachable} in \texttt{lightning.spthy},
+  \caption[Statement of \texttt{Wormhole\_Fee\_Theft\_Reachable}.]{Statement of \texttt{Wormhole\_Fee\_Theft\_Reachable} in \texttt{lightning.spthy},
     in the pretty-printed notation of \tamarin{} (exists-trace; verified by replaying a saved
     116-step proof).}
   \label{ln:fig:wormhole-lemma}
@@ -586,7 +585,7 @@ lemma Wormhole_Fee_Theft_Reachable:
 
 \paragraph{\texttt{Skipped\_Requires\_Compromise} (A)}
 Every wormhole skip happens after some party's long-term key was compromised (Lemma~\ref{ln:lem:skip}
-in Section~\ref{ln:sec:wormhole}); its statement is in Appendix~\ref{ln:lst:skipped}. It is also re-proved without the liveness
+in Section~\ref{ln:sec:wormhole}); its statement is in Section~\ref{ln:lst:skipped}. It is also re-proved without the liveness
 restrictions (\texttt{make general}).
 
 \subsection{Intermediary Safety and Timing (Group 8)}\label{ln:app:safety}
@@ -664,11 +663,11 @@ lemma Necessity_IMC_Honest_Intermediary_Loses:
 \paragraph{\texttt{Timeout\_Race\_Blocked} (A)}
 No intermediary that is not compromised before its incoming timeout has its incoming HTLC
 refunded when that timeout happens strictly before its outgoing HTLC is redeemed. The lemma also
-verifies with any one of T1, T2 and T3 removed (4 steps each, Table~\ref{ln:tab:necessity}), so it
+verifies with any one of T1, T2, and T3 removed (4 steps each, Table~\ref{ln:tab:necessity}), so it
 does not depend on any single liveness restriction. In the abstract TIMEOUT model of
 \code{lightning_aux.spthy}, where either channel may time out at any point and the outgoing HTLC
 may be redeemed at any time, the race is reachable (\code{Early_Timeout_Race}, E, 6 steps;
-Appendix~\ref{ln:app:aux}).
+Section~\ref{ln:app:aux}).
 \begin{spthy}
 lemma Timeout_Race_Blocked:
     "not (Ex P Prev Next Up ptrIn ptrOut y #l #i #j #k.
@@ -1064,7 +1063,7 @@ outgoing deadline (restriction \code{FulfillInTime}). The TIMEOUT model (\code{-
 either channel may time out at any point, and the outgoing HTLC may be redeemed at any time.
 
 \begin{table}[!t]
-  \caption[Lemmas of the auxiliary models]{Lemmas of the auxiliary models (\texttt{lightning\_aux.spthy}, \texttt{make aux},
+  \caption[Lemmas of the auxiliary models.]{Lemmas of the auxiliary models (\texttt{lightning\_aux.spthy}, \texttt{make aux},
     21/21 verified). A: all-traces; E: exists-trace; Steps: size of the proof found by
     \tamarin{}.}
   \label{ln:tab:aux}

@@ -9,7 +9,7 @@ refunds an HTLC records the action fact \code{Old}, and each HTLC is resolved at
 constraints; this is how checks such as signature verification are encoded. \code{OneTimeoutPerPtr} and
 \code{OneChannelPerPtr} let a channel time out and open at most once. The order of a hop's two
 timeouts is not a restriction: it is the lemma \code{ForwardTimeGap}, derived from T2 and
-\code{OneTimeoutPerPtr} and printed in Appendix~\ref{ln:app:safety}.
+\code{OneTimeoutPerPtr} and printed in Section~\ref{ln:app:safety}.
 \begin{spthy}
 restriction OneResolutionPerHTLC:
     "All ptr y #i #j. Old(ptr, y) @ #i & Old(ptr, y) @ #j ==> #i = #j"

@@ -35,7 +35,7 @@ and clearly states its assumptions as trace restrictions.
 
 \paragraph{Contributions}
 All results are checked with \tamarin~1.10 and reproduced by \texttt{make all}
-(Section~\ref{ln:sec:verified}); all-traces statements hold for every trace
+(Sections~\ref{ln:sec:verified} and~\ref{ln:sec:artifact}); all-traces statements hold for every trace
 satisfying the model's restrictions (Section~\ref{ln:sec:method}).
 \begin{itemize}
 \item \emph{One theory, one adversary.} \code{lightning.spthy} covers the
@@ -62,8 +62,8 @@ satisfying the model's restrictions (Section~\ref{ln:sec:method}).
   without key compromise, payment atomicity holds across any two consecutive
   forwarders. Given T3, this intermediary safety follows in a few proof steps,
   so the substance of the result lies in T3 itself. The restrictions
-  remove every violating trace, including traces in which an uncompromised
-  forwarder could not have acted in time. Our results do not address such
+  remove every trace that violates them, including traces in which an uncompromised
+  forwarder could not have acted in time. Results proved under T1 to T3 do not address such
   traces. Ten exists-trace lemmas show that the protocol runs and that attacks
   with compromised keys are reachable (Section~\ref{ln:sec:verification}). T3
   (\code{IntermediaryMustClaim}) is necessary: without it, \tamarin{} finds a
@@ -92,4 +92,4 @@ satisfying the model's restrictions (Section~\ref{ln:sec:method}).
 Section~\ref{ln:sec:overview} recalls the protocol,
 Sections~\ref{ln:sec:symbolic} to~\ref{ln:sec:bypass} give our model and results,
 Sections~\ref{ln:sec:related} and~\ref{ln:sec:limitations} related work and limitations, and
-Section~\ref{ln:sec:conclusion} concludes. Appendix~\ref{app:lightning} catalogs every lemma.
+Section~\ref{ln:sec:conclusion} concludes, and Section~\ref{ln:sec:artifact} describes how to reproduce the results. Appendix~\ref{app:lightning} catalogs every lemma.

@@ -8,7 +8,7 @@ This part is central to the thesis.
 In Chapters~\ref{ch:keymgmt} and~\ref{ch:payment}, most of the effort goes into helping Tamarin terminate.
 Section~\ref{sec:bg:tools} gives a very brief overview of Tamarin in the context of other verification tools.
 
-The final two sections cover the application domain of Chapter~\ref{ch:keymgmt}: the key management APIs and the attacks on them (Section~\ref{sec:bg:pkcs11}) and the model of key management policies that we verify (Section~\ref{sec:bg:policies}).
+Sections~\ref{sec:bg:pkcs11} and~\ref{sec:bg:policies} cover the application domain of Chapter~\ref{ch:keymgmt}: the key management APIs and the attacks on them (Section~\ref{sec:bg:pkcs11}) and the model of key management policies that we verify (Section~\ref{sec:bg:policies}).
 The chapter-specific background (e.g., the Noise framework in Chapter~\ref{ch:csr} or payment channels in Chapter~\ref{ch:payment}) is provided in that chapter.
 
 \section{Symbolic Verification with Tamarin}\label{sec:bg:tamarin}
@@ -17,7 +17,7 @@ This section introduces the symbolic model, how protocols and properties are spe
 
 \subsection{The Symbolic Model}\label{sec:tamarin:model}
 
-Tamarin is a symbolic model checker.
+Tamarin is a tool for symbolic protocol verification.
 It has been used successfully to analyze a number of modern security protocols (e.g., TLS 1.3~\citep{cremers2017tls}).
 Attackers and protocols are specified as multiset rewriting rules and security properties are given in a temporal first-order logic.
 Given a protocol specification and a list of security properties, Tamarin can attempt to prove those properties automatically (using some proof-search heuristics) or interactively (with the assistance of the human analyst).
@@ -55,7 +55,7 @@ Linear facts are consumed when a rule that references them is executed, which is
 Persistent facts (denoted by a leading exclamation mark) are not consumed and remain available forever once they have been introduced.
 An example is \texttt{!Pk(A,pkA)} which binds the public key \texttt{pkA} to the principal \texttt{A}.
 
-\paragraph{An Example Rule.}\label{sec:tamarin:example}
+\paragraph{An example rule.}\label{sec:tamarin:example}
 
 As an example, the following rule is taken from the model of Section~\ref{sec:kmp:manual}.
 It creates a fresh key \texttt{k} of type $K_1$:
@@ -71,7 +71,7 @@ The persistent fact \texttt{!K1(k)} stores the key, so that other rules can use 
 
 \subsection{Execution Semantics and Adversary Model}\label{sec:tamarin:semantics}
 
-\paragraph{Execution Semantics.}
+\paragraph{Execution semantics.}
 
 The execution of a protocol in Tamarin starts off in the initial state (i.e., the empty multiset of facts).
 Transitions occur as per the set of rewriting rules plus a number of built-in rules which model the standard Dolev-Yao attacker~\citep{dolev1983security}.
@@ -82,7 +82,7 @@ When an enabled rule is fired the following happens:
 (ii) action facts become part of the execution trace and will be used to express properties in lemmas; and
 (iii) conclusion facts are added to the state.
 
-\paragraph{The Dolev-Yao Adversary.}\label{sec:tamarin:adversary}
+\paragraph{The Dolev-Yao adversary.}\label{sec:tamarin:adversary}
 
 The adversary is modeled using Tamarin's built-in Dolev-Yao intruder.
 The intruder has full control over the communication channel.
@@ -109,7 +109,7 @@ Ex m k #i. Encrypt(m,k) @ #i
 \end{lstlisting}
 states that, for some \texttt{m} and \texttt{k}, there exists a point in time \texttt{\#i} where \texttt{Encrypt(m,k)} happened.
 
-\paragraph{Lemmas and Sanity Checks.}
+\paragraph{Lemmas and sanity checks.}
 
 Properties are stated as lemmas.
 A lemma must hold on all traces by default.
@@ -133,7 +133,7 @@ lemma SecrecyK1:
 "
 \end{lstlisting}
 
-\paragraph{Proofs and Counterexamples.}
+\paragraph{Proofs and counterexamples.}
 
 Given a specification and a set of lemmas, Tamarin attempts to automatically prove the stated properties.
 If a property does not hold, the tool produces a counterexample trace illustrating an attack.
@@ -316,14 +316,14 @@ A well-formedness warning should not be ignored as it typically points to a mode
 
 \section{Other Tools and Approaches}\label{sec:bg:tools}
 
-Tamarin is one of a number of tools for symbolic model checking.
+Tamarin is one of a number of tools for symbolic protocol verification.
 ProVerif~\citep{blanchet2001,blanchet2016proverif} represents the protocols as processes in the applied pi calculus and over-approximates their behavior with Horn clauses.
-It is very efficient, though its abstraction is less precise for state that changes over time (e.g., the attributes of a key, the state of a channel).
+It is very efficient, though its abstraction is less precise for state that changes over time (e.g., the state of a channel).
 Strand spaces~\citep{thayer1998strand} are graphs of events which describe the possible executions of a protocol, and the CPSA tool~\citep{cpsa2009,liskov2016cpsa} is used to enumerate their shapes. \citet{focardi2021strands} applied it to key management APIs and their policy model was subsequently mechanized in Rocq~\citep{busi2025strandsrocq}.
 Computational tools such as \textsc{CryptoVerif}~\citep{blanchet2006}, \textsc{EasyCrypt}~\citep{barthe2011}, \textsc{Squirrel}~\citep{baelde2021} and \textsc{CryptoVampire}~\citep{jeanteur2024} provide stronger guarantees in that they do not make the perfect crypto assumption, at the cost of considerably more manual work.
 
 We chose Tamarin for three reasons.
-First, its multiset rewriting rules model mutable state directly: a linear fact is consumed when the state changes, which fits the key attributes of Chapter~\ref{ch:keymgmt} and the channel states of Chapter~\ref{ch:payment}.
+First, its multiset rewriting rules model mutable state directly: a linear fact is consumed when the state changes, which fits the channel states of Chapter~\ref{ch:payment}.
 Second, it handles an unbounded number of sessions and parties, so our results are not limited to a fixed scenario.
 Third, it can be guided: when the automatic search fails, source lemmas, helper invariants and tactics let us complete the proof, and every helper is checked by the tool itself.
 
@@ -360,17 +360,17 @@ Cryptographic operations include encryption and decryption of data, which requir
 Furthermore, it is possible to export and import keys in the device under so-called wrapping keys with the \texttt{wrap} and \texttt{unwrap} attributes.
 The \texttt{wrap} attribute is used to encrypt and export a key.
 Dually, we use the \texttt{unwrap} attribute to import keys.
-It takes an encrypted key, decrypts it, imports it in the device as a new object, and returns a fresh handle for it.
+The unwrap operation takes an encrypted key, decrypts it, imports it in the device as a new object, and returns a fresh handle for it.
 
 \subsection{API-Level Attacks}
 
-Despite their apparent simplicity, the wrap/unwrap operations have led to various vulnerabilities and attacks on real devices.
+As we show next, these two operations are the source of several attacks on real devices.
 These issues sometimes stem from flawed key management practices, while in other cases, they arise due to overly permissive APIs that fail to enforce strict policies governing the intended use of specific key classes.
 For example, the vulnerabilities in the PKCS\#11 standard API have been extensively documented in research, including \citet{bortolozzo2010attacking,centenaro2009pin,clulow2003thesis,dax2019wrap,kunnemann2015backward,stanleyoakes2017pkcs}.
 
 In 2003, \citet{clulow2003security} observed the first known API-level attack on PKCS\#11.
 The attack is called \emph{wrap-then-decrypt} and goes as follows.
-Assume the attacker wants to discover a target sensitive key $k_1$, and that it knows a key $k_2$ with attributes \texttt{wrap} and \texttt{decrypt} set.
+Assume the attacker wants to discover a target sensitive key $k_1$, and that it can use, through its handle $h_2$, a key $k_2$ with attributes \texttt{wrap} and \texttt{decrypt} set.
 The attacker also has two handles: handle $h_1$ associated to key $k_1$, and $h_2$ associated to key $k_2$.
 The attacker first wraps key $k_1$ under key $k_2$ obtaining ciphertext $c$ (using the two handles), then decrypts the ciphertext $c$ using key $k_2$ (through its handle $h_2$), leaking the sensitive key $k_1$ in the clear (see Figure~\ref{fig:bg:wtd}).
 The attack is possible since the device cannot distinguish between keys and plaintexts, and given that the operations wrap and decrypt are allowed by the \texttt{wrap} and \texttt{decrypt} attributes set on $h_2$.
@@ -386,11 +386,11 @@ The attack is possible since the device cannot distinguish between keys and plai
 \end{figure}
 
 Other similar attacks exist.
-For example, in \emph{encrypt-then-unwrap} the attacker encrypts a known key $k$ under $h_2$ and then unwraps it, since $h_2$ has attributes \texttt{unwrap} and \texttt{encrypt} set.
-Then, it imports it in the device with a fresh handle $h_3$ and attribute \texttt{wrap} set, and this is possible since once a key is unwrapped, attributes might be changed.
-Finally, $h_1$ (that refers to the sensitive key $k_1$) can be wrapped using the fresh handle $h_3$ obtaining the encryption of $k_1$ under the known key $k$, thus allowing the attacker to perform decryption.
+For example, in \emph{encrypt-then-unwrap} the attacker encrypts a known key $k$ under $h_2$, which has attributes \texttt{unwrap} and \texttt{encrypt} set, and then unwraps the ciphertext with $h_2$.
+This imports $k$ into the device with a fresh handle $h_3$, whose attribute \texttt{wrap} can be set, since attributes may be changed once a key is unwrapped.
+Finally, $h_1$ (which refers to the sensitive key $k_1$) is wrapped with $h_3$, giving the encryption of $k_1$ under the known key $k$, which the attacker decrypts to obtain $k_1$.
 
-These attacks could be in principle prevented by forbidding the use of conflicting roles, e.g., \texttt{wrap}, \texttt{decrypt} or \texttt{unwrap}, \texttt{encrypt}.
+These attacks could be in principle prevented by forbidding the use of conflicting roles, e.g., \texttt{wrap}/\texttt{decrypt} or \texttt{unwrap}/\texttt{encrypt}.
 However, this solution does not work as attributes can be set and unset liberally.
 An extended analysis of different attacks can be found in \citet{delaune2010formal,focardi2011introduction}.
 
@@ -430,7 +430,7 @@ For example, $K_1 \xrightarrow{e} K_2$ means that keys of type $K_1$ can encrypt
 Notice that $D \xrightarrow{l} J$ is not a valid policy entry, as $D \notin \mathcal{K}$.
 In fact, data should not be used as cryptographic keys.
 
-This distinction between operations on keys and operations on data is central: the same underlying cryptographic direction may correspond to key wrapping or ordinary data encryption, and unsafe combinations of these capabilities can compromise key secrecy or integrity.
+This distinction between operations on keys and operations on data is central: the same underlying operation (encryption or decryption) may correspond to key wrapping or ordinary data encryption, and unsafe combinations of these capabilities can compromise key secrecy or integrity.
 
 \subsection{Example Policies}
 

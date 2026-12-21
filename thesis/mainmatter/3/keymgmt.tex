@@ -31,7 +31,7 @@ The chapter tells the story of this work in two steps.
 In the first step (Section~\ref{sec:kmp:manual}), we explore the automated verification of the model proposed in \citet{focardi2021strands} using the Tamarin prover.
 Our results show that in some cases key management policies can be successfully verified in Tamarin, though this requires the very careful construction of source lemmas.
 These lemmas deal with the provenance of the cryptographic terms, which is a key factor in ensuring that the analysis terminates correctly.
-We propose a general method for writing a Tamarin specification from a given policy and its associated source lemma. We carry out, to our knowledge, the first fully automated analysis of some of the examples from \citet{focardi2021strands} as well as a number of additional variants.
+We propose a general method for writing a Tamarin specification from a given policy, together with its associated source lemma. We carry out, to our knowledge, the first fully automated analysis of some of the examples from \citet{focardi2021strands} as well as a number of additional variants.
 
 Each policy in this first step is modeled by hand, and each one needs its own source lemma.
 This does not scale, and it does not tell us anything about policies that we did not write down.
@@ -47,7 +47,7 @@ Summarizing, the contributions of this chapter are:
   \item A method for translating a given key management policy into a Tamarin model (along with a hand-written source lemma) and, to our knowledge, the first fully automated analysis of several of the policies from \citet{focardi2021strands} (Section~\ref{sec:kmp:manual}).
   \item \texttt{PolicyCompiler}, which automatically instantiates a generic Tamarin model from a finite key management policy and generates the associated security properties and policy-dependent proof artifacts (Section~\ref{sec:kmp:method}).
   \item The identification of the sources of non-termination in the generated analyses, and reusable and policy-specific invariants that guide Tamarin's proof search while remaining independently verified proof obligations (Section~\ref{sec:kmp:analysis}).
-  \item Complete characterizations of key secrecy and integrity for the one-key policy space in terms of minimal flawed and maximal secure policies, an exhaustive analysis of all 4096 two-key policies, and characteristic secrecy/integrity attacks and their duality (Section~\ref{sec:kmp:results}).
+  \item Complete characterizations of key secrecy and integrity for the single-key policy space in terms of minimal flawed and maximal secure policies, an exhaustive analysis of all 4096 two-key policies, and characteristic secrecy/integrity attacks and their duality (Section~\ref{sec:kmp:results}).
 \end{itemize}
 All the models of the first step are available online~\citep{busi2025itasecsupp}.
 The Tamarin model and accompanying scripts of the second step are available in the supplementary artifact~\citep{busi2026nordsecsupp}.
@@ -68,7 +68,7 @@ Our core model considers a single API instance; multi-device deployments are out
 The model also excludes side-channel leakage, such as power, timing, or electromagnetic emissions during \texttt{wrap}, \texttt{unwrap}, or \texttt{decrypt}.
 A policy proved secure admits no attack through the modeled API operations, but this does not guarantee that its implementation resists side-channel or other physical attacks.
 
-In the handwritten models in Section~\ref{sec:kmp:manual}, we also allow the adversary to obtain keys via the explicit leakage rules (Section~\ref{sec:tamarin:compromise}).
+In the hand-written models in Section~\ref{sec:kmp:manual}, we also allow the adversary to obtain keys via the explicit leakage rules (Section~\ref{sec:tamarin:compromise}).
 This enables us to state how the secrecy of one key type is a function of the secrecy of another.
 
 \section{Related Work}\label{sec:kmp:related}
@@ -85,7 +85,7 @@ Their analysis either finds attacks or derives security properties on the device
 Afterwards, \citet{bortolozzo2010attacking} proposed an extension and refinement of the model based on a reverse-engineering tool.
 Their tool was able to find attacks based on the leakage of sensitive keys on real devices.
 \citet{gonzalez2015maude} propose an analysis of PKCS\#11 in Maude-NPA and consider the attacks indicated by \citet{delaune2010formal}.
-Another work that analyses PKCS\#11 in the Tamarin tool is \citet{kunnemann2015backward}.
+Another work that analyzes PKCS\#11 in the Tamarin tool is \citet{kunnemann2015backward}.
 
 However, previous work either focused on specific key configurations, i.e., sets of capabilities that apply uniformly to all keys, or on mechanisms based on the \texttt{wrap\_with\_trusted} attribute, which allows a security officer to designate special \texttt{trusted} keys~\citep{froschle2011concepts}.
 In contrast, we consider general policies based on key types, which regulate key usage according to the assigned type; key configurations are instances of such policies.
@@ -104,7 +104,7 @@ Our work complements previous approaches and focuses on systematically character
 
 \paragraph{Key management policies.}
 
-Recent work has studied key management policies using Strand Spaces~\citep{thayer1998strand}.
+Recent work~\citep{focardi2021strands} has studied key management policies using Strand Spaces~\citep{thayer1998strand}.
 A sound static analysis for detecting whether a key of a given initial type may be disclosed was introduced in \citet{focardi2021strands} and later mechanized and refined in Rocq~\citep{busi2025strandsrocq,busi2025strandsrocqrepo}, making it precise enough to verify the security of secure templates.
 None of these works verifies key management policies with an automated protocol verifier.
 We use these closure analyses both as a point of comparison for our Tamarin results (Section~\ref{sec:kmp:comparison}) and to derive the reachability information used by \texttt{PolicyCompiler} to generate policy-specific helper invariants (Section~\ref{sec:kmp:parametric}).
@@ -174,7 +174,7 @@ This modeling is used to simulate the exposure of sensitive keys in order to cap
 
 \paragraph{Key management API.}
 For each of the edges in Figure~\ref{fig:kmp:minimal} we now introduce a corresponding rule.
-This particular example covers all the four possible cases: encrypt/decrypt of data under $K_2$ and wrap/unwrap of $K_2$ under $K_1$.
+This particular example covers all four possible cases: encrypt/decrypt of data under $K_2$ and wrap/unwrap of $K_2$ under $K_1$.
 \begin{lstlisting}[style=tamarin]
 rule Encrypt_K2:
   [ !K2(k), In(m) ]
@@ -268,7 +268,7 @@ lemma SecrecyK1:
     Ex #w . LeakKey_K1(k)@w & w < j
 "
 \end{lstlisting}
-The lemma asserts that if a key of type \texttt{K1} is created (\texttt{CreateKey\_K1}) and subsequently observed being used (\texttt{K(k)}), then the only way this can happen is if the key was leaked (\texttt{LeakKey\_K1}) at some earlier point in the trace.
+The lemma asserts that if a key of type \texttt{K1} is created (\texttt{CreateKey\_K1}) and becomes known to the attacker (\texttt{K(k)}), then the only way this can happen is if the key was leaked (\texttt{LeakKey\_K1}) at some earlier point in the trace.
 In other words, if there is no leak (\texttt{LeakKey\_K1}), then \texttt{k} remains secret and cannot be observed or misused.
 As a consequence, the secrecy of keys of type \texttt{K1} does not depend on the secrecy of other key types.
 \begin{lstlisting}[style=tamarin]
@@ -283,7 +283,7 @@ lemma SecrecyK2:
     (Ex k1 #w . LeakKey_K1(k1)@w & w < j)
 "
 \end{lstlisting}
-The lemma asserts that if a \texttt{K2} key is created (\texttt{CreateKey\_K2}) and later used or observed (\texttt{K(k)}), then this can only happen if either the \texttt{K2} key was directly leaked (\texttt{LeakKey\_K2}), or a \texttt{K1} key was leaked, enabling the compromise of the \texttt{K2} key.
+The lemma asserts that if a \texttt{K2} key is created (\texttt{CreateKey\_K2}) and becomes known to the attacker (\texttt{K(k)}), then this can only happen if either the \texttt{K2} key was directly leaked (\texttt{LeakKey\_K2}), or a \texttt{K1} key was leaked, enabling the compromise of the \texttt{K2} key.
 This confirms that the secrecy of \texttt{K2} keys directly depends on the secrecy of \texttt{K1} keys.
 Without modeling key leakage, this lemma could not be expressed in Tamarin.
 
@@ -316,7 +316,7 @@ All the models are available online~\citep{busi2025itasecsupp}.
     \raisebox{-0.45\height}{\polSecureDiamond} & \begin{tabular}{@{}c@{}}$K_2$ if $K_1$,\\ $K_3$ if $K_1$\end{tabular} & 4.3\\
     \hline
   \end{tabular}}
-  \caption{Summary of all analyzed policies, performed on a MacBook Pro M1 2020.}
+  \caption{Summary of all analyzed policies (run on a MacBook Pro M1, 2020).}
   \label{tab:kmp:manual}
 \end{table}
 
@@ -352,7 +352,7 @@ The tricky bit is the source lemma: that is going to be policy-specific and will
 This does not give us a systematic way of generating and verifying arbitrary policies or of characterizing the whole space of policies.
 
 In the rest of this chapter we use the same policy model and a closely related core encoding, but make the analysis policy-parametric: given a policy, \texttt{PolicyCompiler}~\citep{busi2026nordsecsupp} generates its policy facts, key-creation rules, security properties, sanity lemmas, and proof invariants.
-This enables us to analyze all 16 one-key policies and to characterize all 4096 two-key configurations using verified boundary policies and monotonicity, as well as to verify selected larger policies directly.
+This enables us to analyze all 16 single-key policies and to characterize all 4096 two-key configurations using verified boundary policies and monotonicity, as well as to verify selected larger policies directly.
 \texttt{PolicyCompiler} covers all five policies studied in Section~\ref{sec:kmp:manual}, and their automatically generated Tamarin models are included in the supplementary artifact~\citep{busi2026nordsecsupp}.
 None requires a policy construct outside the tool's supported model.
 The policy-parametric analysis also checks key integrity in addition to secrecy.
@@ -421,7 +421,7 @@ The Tamarin rule \texttt{P1} unconditionally generates these facts, which are th
 The generic API rules are shown in Listing~\ref{lst:kmp:api}.
 Fresh keys are stored internally as persistent \texttt{Key} facts.
 The remaining rules are enabled by persistent \texttt{Policy} facts: \texttt{wrap} and \texttt{encrypt} produce symbolic ciphertexts, whereas \texttt{unwrap} imports the recovered value as an internal key and \texttt{decrypt} exposes it as plaintext.
-The \texttt{ND} restriction distinguishes key-to-key operations from operations on data.
+The \texttt{NonData} restriction distinguishes key-to-key operations from operations on data.
 
 \begin{lstlisting}[style=tamarin,caption={The core API in Tamarin, parametrized by the policy.},label={lst:kmp:api}]
 rule CreateKey_K1:
@@ -486,7 +486,7 @@ For our analysis, we consider four classes of lemmas: auxiliary source lemmas (S
 Rules that consume ciphertexts, namely \texttt{decrypt} and \texttt{unwrap}, require Tamarin to reason backwards about the possible origin of the recovered term.
 Without additional guidance, these origins may remain ambiguous, resulting in \emph{partial deconstructions} and non-terminating proof search.
 We initially experimented with Tamarin's automatic source-lemma generation~\citep{cortier2022sources}, but it diverged on policies containing both \texttt{wrap} and \texttt{unwrap}.
-We therefore use the generic source lemma \texttt{SourcesDU}, already shown and explained in Section~\ref{sec:tamarin:termination}.
+We therefore use the generic source lemma \texttt{SourcesDU}, already shown and explained in Section~\ref{sec:tamarin:sources}.
 It states that a value recovered by \texttt{decrypt} or \texttt{unwrap} must either have been generated internally as a key or have been known to the adversary beforehand.
 As for all our auxiliary lemmas, we accept subsequent secrecy or integrity results only when the source lemma has itself been successfully proved by Tamarin.
 
@@ -508,7 +508,7 @@ For the \op{WU} policy, we use the combined invariant \texttt{General\_IS} shown
 Its first conjunct requires values imported through \texttt{unwrap} to have been previously generated as \texttt{K1} keys, while its second conjunct prevents generated \texttt{K1} keys from becoming attacker knowledge.
 The two conditions provide the strengthening needed by Tamarin's backward search when secrecy and integrity depend on one another.
 
-\begin{lstlisting}[style=tamarin,caption={Policy-specific helper invariant for the one-key \op{WU} policy.},label={lst:kmp:generalis-wu}]
+\begin{lstlisting}[style=tamarin,caption={Policy-specific helper invariant for the single-key \op{WU} policy.},label={lst:kmp:generalis-wu}]
 lemma General_IS [reuse]:
 "(All k1 k2 K1 #j.
    Unwrap(k1,k2,'K1',K1) @ #j ==>
@@ -658,7 +658,7 @@ Each individual operation, \op{W}, \op{U}, \op{E}, or \op{D}, preserves both sec
 \paragraph{Critical combinations.}
 Two minimal combinations already compromise security.
 Policy \op{WD} violates secrecy through the classical wrap-then-decrypt attack~\citep{clulow2003security}, whereas \op{UE} violates integrity by allowing attacker-controlled key material to be encrypted and subsequently imported through \texttt{unwrap}.
-The latter sequence appears in \citet{delaune2010formal} as part of a secrecy attack, but its role as an integrity violation has not been highlighted.
+The latter sequence appears in \citet{delaune2010formal} as part of a secrecy attack, but it has not been analyzed as a violation of key integrity.
 Any policy containing \op{WD} therefore violates secrecy, while any policy containing \op{UE} violates integrity.
 
 \paragraph{Interplay between secrecy and integrity.}
@@ -714,7 +714,7 @@ Consequently:
 \end{align*}
 Figures~\ref{fig:kmp:seclattice} and~\ref{fig:kmp:intlattice} show the secrecy and integrity lattices, respectively.
 The combined lattice, shown in Figure~\ref{fig:kmp:bothlattice}, highlights policies satisfying both properties.
-Void policies are marked separately, since \op{UD} is trace-equivalent to the empty policy in our single-device model.
+Void policies are marked separately, since \op{U}, \op{D}, and \op{UD} are trace-equivalent to the empty policy in our single-device model.
 
 When both properties are required, the minimal flawed policies reduce to \op{WD} and \op{UE}, while the maximal secure policies are \op{WU}, \op{WE}, \op{UD}, and \op{ED}.
 Writing \emph{$P$ is secure} when both secrecy and integrity hold, we obtain:
@@ -816,7 +816,7 @@ We therefore conjecture that this dual criterion provides a sound and complete c
 With two key types, the policy space contains 4096 configurations.
 We explore it using \emph{minimal flawed} and \emph{maximal secure} policies, together with the policy-specific helper generation described in Section~\ref{sec:kmp:parametric}.
 The invariants are combined with proof-search heuristics that prioritize \texttt{Key} goals, omit the helper when its secrecy conditions do not hold, and fall back to Tamarin's \texttt{S} heuristic for cases that do not converge otherwise.
-We compute candidate bases using the refined closure analysis of \citet{busi2025strandsrocq}.
+We compute candidate bases (the sets of minimal flawed and maximal secure policies) using the refined closure analysis of \citet{busi2025strandsrocq}.
 Since its completeness has not been established, we check that the bases classify all 4096 configurations without conflicts and verify in Tamarin the corresponding security verdict for every policy in the bases.
 Monotonicity establishes the remaining results.
 
@@ -848,7 +848,7 @@ With a single key type, the criterion reduces to $\neg(\op{WD} \subseteq P \vee 
 
 For example, $\op{W}_{K_1,K_2}\,\op{U}_{K_1,K_1}\,\op{D}_{K_2}$ is a minimal pattern captured by the second disjunction.
 Under this policy, a $K_2$ key can be re-imported as $K_1$, making the same key material available under both types.
-It then wraps another $K_2$ key as $K_1$ and decrypts the ciphertext as $K_2$, revealing that key.
+Acting as $K_1$, the re-imported key then wraps another $K_2$ key; acting as $K_2$, it decrypts the resulting ciphertext, revealing that key.
 
 Maximal policies preserving $K_1$ secrecy can contain all four policy-controlled operations.
 For example,
@@ -880,12 +880,11 @@ Tamarin's support for mutable state also makes extending our approach to dynamic
 
 \subsection{Limitations}\label{sec:kmp:limitations}
 
-The approach does not yet support policies in which root keys can wrap themselves, such as the \emph{secure templates} of \citet{bortolozzo2010attacking,focardi2021strands}: for these policies the proof search currently fails to terminate.
-We believe the difficulty is that a self-wrapping key type is reachable from itself, so the generated invariant cannot bound the origin of keys imported with that type, and the backward search can follow an unbounded chain of wraps and unwraps of the same type, the kind of loop described in Section~\ref{sec:tamarin:search}.
-Handling these policies will probably require induction or a different invariant.
+The approach does not yet support the \emph{secure templates} of \citet{bortolozzo2010attacking,focardi2021strands}, policies with several key types in which root keys can wrap themselves: for these policies the proof search currently fails to terminate.
+Self-wrapping alone is not the cause, since the single-key policies in which \texttt{K1} wraps itself, such as \op{W} and \op{WU}, terminate (Table~\ref{tab:kmp:onekey}).
 
 The approach is therefore not complete: a policy on which Tamarin does not terminate receives no verdict.
-For one and two key types every policy received a verdict, but exhaustive exploration is practical only for small policy spaces, since their size grows exponentially with the number of key types; for more key types we verified only selected policies.
+For one and two key types every policy received a verdict; for more key types we verified only selected policies (Section~\ref{sec:kmp:twokeys}).
 Our results also concern a single device with static permissions, consider origin integrity rather than the preservation of key types, and, since the model admits key cycles, give no computational guarantees.
 
 

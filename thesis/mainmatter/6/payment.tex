@@ -1,6 +1,6 @@
 
 
-\chapter{Verifying Stateful Protocols: the Lightning Network}\label{ch:payment}
+\chapter{Verifying Stateful Protocols: The Lightning Network}\label{ch:payment}
 
 \noindent\textit{This chapter presents ongoing work that has not yet been published.}
 
@@ -18,8 +18,7 @@ over routes of any length, against a Dolev-Yao adversary that can compromise
 long-term keys. We prove that only cheating or compromised parties are
 punished, that the receiver's invoice authenticates settlements unless the
 receiver's key is compromised, and that preimages, which our model never sends,
-stay secret. Under three liveness restrictions, which prune every violating
-run, including runs in which an honest intermediary cannot act in time, an
+stay secret. Under three liveness restrictions, which prune every run that violates them, including runs in which an honest intermediary cannot act in time, an
 uncompromised intermediary never has its outgoing HTLC redeemed while its
 incoming one is refunded, and, without key compromise, payment atomicity holds
 across any two consecutive intermediaries. Timely claiming is necessary: without
