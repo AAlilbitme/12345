@@ -1,4 +1,21 @@
 \begin{abstract}
 \addcontentsline{toc}{chapter}{Abstract}
 
+This thesis studies how symbolic formal verification can establish the security of cryptographic keys across their life: when a key is installed into a device, when it is managed through the device's API, and when it protects a shared state in a protocol.
+A single flaw at any of these stages can expose keys or funds even if the cryptographic primitives are sound, and informal reasoning has repeatedly missed such flaws.
+All results are obtained with the Tamarin prover under explicitly stated assumptions, and every helper lemma used to guide the proof search is itself proved by Tamarin.
+
+First, we verify key management policies, which state which key may be used for which operation.
+After analyzing selected policies with hand-written models, we develop \texttt{PolicyCompiler}, which generates the Tamarin analysis of a finite policy together with policy-specific helper invariants.
+We characterize all 16 single-key policies and all 4096 two-key policies in terms of minimal flawed and maximal secure policies, show that violations of key secrecy and key integrity can enable each other, and find an integrity attack that, to our knowledge, had not been reported before.
+
+Second, we design a lightweight provisioning protocol for low-cost IoT devices without secure elements, based on a simplified Noise handshake, and verify session-key secrecy, authentication and provisioning secrecy.
+The analysis makes the minimal trust boundary explicit: the device's ephemeral secrets must be protected, and the manufacturing channel must preserve integrity.
+
+Third, we model the channel layer and multi-hop routing of the Lightning Network in one Tamarin theory, for routes of any length and an adversary that can compromise long-term keys.
+We prove that only cheating or compromised parties are punished and that preimages stay secret; under three liveness restrictions, we prove intermediary safety and payment atomicity, and we show that timely claiming is necessary.
+We reproduce the wormhole attack and prove that bypassing a hop requires some key compromise when the payment hash is offered once.
+
+Across the three domains, we identify why Tamarin fails to terminate and which techniques make it terminate: source lemmas, generated helper invariants, induction and per-lemma heuristics.
+
 \end{abstract}

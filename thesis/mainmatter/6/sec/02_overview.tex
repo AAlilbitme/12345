@@ -15,7 +15,7 @@ A payment channel lets two agents \emph{commit} and \emph{revoke} a shared
 which lets them transfer coins between each other. This is represented by valid
 transactions that spend from that fund. Careful signing, which restricts transactions to
 agreed-upon formats, and punishing make sure that no agent can publish an
-old, favourable state: a participant may unconditionally retrieve \emph{all}
+old, favorable state: a participant may unconditionally retrieve \emph{all}
 funds in the channel if their counterparty puts an old state on the blockchain. In the
 Lightning Network, the state also keeps track of in-flight payments that move beyond
 the channel, carried by \emph{hash time-locked contracts} (HTLCs;
@@ -24,7 +24,7 @@ see Section~\ref{ln:sec:routing}).
 \begin{figure}[t]
   \centering
   \includegraphics[width=0.6\textwidth]{mainmatter/6/figs/fig1_lifecycle.pdf}
-  \caption[Channel lifecycle]{Channel lifecycle, labelled with the rules of our model.
+  \caption[Channel lifecycle]{Channel lifecycle, labeled with the rules of our model.
     \textcolor{green!45!black}{Green}: opening, cooperative close;
     \textcolor{blue!70!black}{blue}: update loop;
     \textcolor{orange!90!black}{orange}: unilateral close (CSV delay);
@@ -50,7 +50,7 @@ see Section~\ref{ln:sec:routing}).
 
 \subsubsection{The Transactions}\label{ln:sec:transactions}
 Figure~\ref{ln:fig:transaction} shows the commitment transaction that Alice holds in an
-Alice-Bob channel. This transaction allows either party to close the channel on their own. Our model simplifies this process,
+Alice-Bob channel. This transaction allows Alice to close the channel on her own; Bob holds the symmetric one. Our model simplifies this process,
 but it is still useful to remember its structure. Outputs \txout{3} and \txout{4}
 split the shared funds between Alice and Bob. Outputs \txout{1} and
 \txout{2} hold the funds for payments that are still in progress. Unlike Bob's
@@ -58,8 +58,8 @@ Output~\txout{3}, Output~\txout{4} can only be claimed by Alice after a relative
 timelock (CSV, which stands for \texttt{CheckSequenceVerify}). This gives Bob
 a chance to claim it using Alice's \emph{revocation key} ($rk_A$),
 which is initially hidden from him. Output~\txout{1} (and \txout{2}) holds in-flight
-funds moving toward Bob (or Alice, respectively). Besides serving as a penalty, these outputs are
-controlled by a \emph{payment hash} and a timeout. To \emph{fulfil} the transfer,
+funds moving toward Bob (or Alice, respectively). Besides the revocation path, these outputs are
+controlled by a \emph{payment hash} and a timeout. To \emph{fulfill} the transfer,
 the receiver (Bob, in the case of Output~\txout{1}) needs the preimage of the payment hash.
 To prevent the funds from being locked indefinitely, the output turns back into a regular output at
 block height $h_i$. This is an absolute timeout set with CLTV (the
@@ -98,7 +98,7 @@ If the defender fails to respond, the protocol becomes trivially insecure~\citep
 \subsection{Multi-hop HTLC Routing}\label{ln:sec:routing}
 When the sender and recipient do \emph{not} share a direct channel, the payment is routed through intermediaries, as illustrated in Figure~\ref{ln:fig:inflight}. This process is known as a 
 \emph{multi-hop} payment. Since intermediaries are untrusted, each hop relays the payment using a Hash Time-Locked Contract (HTLC) that is conditioned on a single shared secret, known as the \emph{payment
-hash}. This ensures that the payment either successfully completes along the entire path or fails entirely. However, the wormhole attack, which is described below, exploits this mechanism for hops between colluding intermediaries. In this scenario, intermediaries earn a routing fee for their services.
+hash}. This ensures that the payment either successfully completes along the entire path or fails entirely. Intermediaries earn a routing fee for their services. However, the wormhole attack, described below, exploits this mechanism to skip the hops between two colluding intermediaries and take their fees.
 
 \begin{example}[Path]\label{ln:ex:path}
 We will use the running example where $S$ sends money to $R$ through the
@@ -147,4 +147,4 @@ Claims can be made through mutual negotiation or unilateral closure. Importantly
 Consider $F_i$, which holds an incoming HTLC with a deadline $d_{i-1}$ and an outgoing one with a deadline $d_i$. If $F_{i+1}$ unilaterally claims the outgoing HTLC at $d_i$, $F_i$ only learns about $x$ at $d_i$ and has a window between $d_i$ and $d_{i-1}$ to settle its incoming HTLC. This gap, known as the CLTV delta, is the time $F_i$ has to recover the funds. In the case of a unilateral close, forwarders need to maintain liveness in order to claim their incoming HTLC during this window~\citep{mccorry2019}.
 \end{remark}
 
-Our model enforces a liveness restriction, referred to as T3 (see Section~\ref{ln:sec:restrictions}). Without this restriction, intermediary safety is compromised (as discussed in Section~\ref{ln:sec:timing}). Additionally, since all HTLCs (Hash Time-Locked Contracts) in a payment share the same hash value, denoted as $y$, two colluding intermediaries can exchange the value $x$ between themselves during the transaction hops. This scenario gives rise to a wormhole attack~\citep{malavolta2019}, where the payment is completed while the intermediary hops that were bypassed are refunded and do not receive any fees (see Sections~\ref{ln:sec:wormhole} and~\ref{ln:sec:bypass}).
+Our model enforces a liveness restriction, referred to as T3 (see Section~\ref{ln:sec:restrictions}). Without this restriction, intermediary safety does not hold (as discussed in Section~\ref{ln:sec:timing}). Additionally, since all HTLCs in a payment share the same hash value $y$, two colluding intermediaries can pass $x$ from the later one to the earlier one, around the hops between them. This scenario gives rise to a wormhole attack~\citep{malavolta2019}, where the payment is completed while the intermediary hops that were bypassed are refunded and do not receive any fees (see Sections~\ref{ln:sec:wormhole} and~\ref{ln:sec:bypass}).

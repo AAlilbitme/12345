@@ -70,12 +70,12 @@ rule Revoke_Old_Secret:
 
 \subsection{Channel Closing and Punishment}\label{ln:lst:close}
 
-The closing and punishment rules of Section~\ref{ln:sec:core-channels}; the rules for party $B$
+{\sloppy These are the closing and punishment rules of Section~\ref{ln:sec:core-channels}; the rules for party $B$
 (\code{Publish_Current_B}, \code{Claim_Funds_B}, \code{Publish_Revoked_B}, \code{Punish_B}) are
-symmetric. A unilateral close spends the current mirror: \code{Publish_Current_A} turns
+symmetric. A unilateral close spends the current state: \code{Publish_Current_A} turns
 \code{StateA} into an \code{OnChainDelayed} and an \code{OnChainInstant} output, and
 \code{Claim_Funds_A} later releases the delayed output to its owner; its \code{CSVPassed} action
-captures that time has passed.
+captures that time has passed.\par}
 \begin{spthy}
 rule Publish_Current_A:
     [ StateA($A, $B, ptr, n, sA, commitA, fA, fB), !ValidOnChain(ptr) ]
@@ -138,8 +138,8 @@ rule Punish_A:
 
 \subsection{Invoice, Settlement and Refund}\label{ln:lst:settle}
 
-The routing rules of Section~\ref{ln:sec:core-routing} besides \code{Forward_HTLC} and
-\code{AttackerSkip}, which are printed there. The invoice is tagged and names the receiver, the
+These are the routing rules of Section~\ref{ln:sec:core-routing} other than \code{Forward_HTLC}
+and \code{AttackerSkip}, which are printed there. The invoice is tagged and names the receiver, the
 sender and the payment hash; the sender checks the receiver's signature before it offers the
 first HTLC.
 \begin{spthy}

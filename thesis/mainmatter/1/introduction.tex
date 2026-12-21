@@ -9,7 +9,7 @@ Bugs in protocols and their implementations can weaken, or in some cases complet
 
 Cryptographic security ultimately relies on protecting cryptographic keys, making secure key management an integral part of any cryptographic system~\citep{schneier1996applied}.
 
-A cryptographic key is only going to be secret if all the stages of its life are secure. It has to be installed into the device securely in the first place. Once it is in the device, the device's API must only allow safe operations on it. If it is ever exported, it must be wrapped with another key. When it is used in a protocol, it must not be leaked by the protocol. A single mistake at any of those stages will result in the key being exposed even if the crypto itself is perfectly sound.
+A cryptographic key stays secret only if every stage of its life is secure. It has to be installed into the device securely in the first place. Once it is in the device, the device's API must only allow safe operations on it. If it is ever exported, it must be wrapped with another key. When it is used in a protocol, it must not be leaked by the protocol. A single mistake at any of those stages will result in the key being exposed even if the cryptographic primitives themselves are sound.
 
 This thesis looks at a number of these steps and follows a key through its life (Figure~\ref{fig:intro:life}). Chapter~\ref{ch:csr} is about the initial installation of keys into low-cost IoT devices. Chapter~\ref{ch:keymgmt} is about the API that is used to manage keys within a device. Chapter~\ref{ch:payment} is about the Lightning Network, a protocol which uses keys to protect money. In the Lightning Network, two parties maintain a shared state which evolves over time and payments are routed through other parties.
 
@@ -37,7 +37,7 @@ This thesis looks at a number of these steps and follows a key through its life 
 \paragraph{Keys inside a device.}
 A key management operation of fundamental importance is key wrapping. A key is encrypted under another key so that it can be exported or provisioned without the key being exposed in cleartext.
 Dually, unwrapping imports a wrapped key into a protected component.
-Key-management APIs therefore manipulate both protected keys and ordinary data, and subtle interactions between these two classes of operations can lead to serious vulnerabilities.
+Key management APIs therefore manipulate both protected keys and ordinary data, and subtle interactions between these two classes of operations can lead to serious vulnerabilities.
 Despite their apparent simplicity, the wrap/unwrap operations have led to various vulnerabilities and attacks on real devices.
 A classic example is the wrap-then-decrypt attack on PKCS\#11~\citep{clulow2003security,oasis2022pkcs11}: if the same key can both wrap keys and decrypt data, an application can wrap a confidential key and subsequently decrypt the resulting ciphertext as ordinary data, exposing the key in cleartext.
 
@@ -48,8 +48,8 @@ Whether a particular policy actually does keep keys secret is a rather subtle qu
 
 A fundamental requirement in any IoT deployment is secure device provisioning (i.e., the process of provisioning the device with its cryptographic credentials and securely enrolling it into the system).
 Weaknesses at this stage can permanently break devices and open the door to large-scale attacks.
-Provisioning security is a real pain in the low-cost IoT space.
-So a lot of devices are built under very tight cost constraints, and it is simply not viable to have a dedicated secure element or an HSM in them.
+Provisioning security is particularly difficult for low-cost IoT devices.
+Many devices are built under very tight cost constraints, and including a dedicated secure element or an HSM in them is not viable.
 IoT supply chains are becoming increasingly complex and globally distributed, which in turn enables an adversary to attempt device cloning, firmware modification or credential extraction prior to deployment.
 
 Chapter~\ref{ch:csr} looks at what guarantees a provisioning protocol can still provide in this setting and under what trust assumptions.
@@ -65,24 +65,37 @@ In this system, the keys sign a state that is replaced again and again as new on
 This makes the protocol a lot more stateful than those in the previous chapters, and that is the subject of Chapter~\ref{ch:payment}.
 
 \section{Formal Verification}\label{sec:intro:formal}
-Given the rather subtle nature of cryptographic protocol design, informal reasoning is simply not enough (particularly in the adversarial case).
-Formal verification is therefore absolutely essential if you are going to get any strong, well-defined security guarantees.
+Given the rather subtle nature of cryptographic protocol design, informal reasoning is not enough, particularly against an active adversary.
+Formal verification is therefore essential for obtaining strong, well-defined security guarantees.
 
 \paragraph{Symbolic and computational models.}
 Protocol verification is split between two main classes of models.
 In the computational model (which is the one inherited from cryptography) the attackers and the participants are polynomial-time algorithms and the results are generally probabilistic. The tools in this domain (e.g., \textsc{CryptoVerif}~\citep{blanchet2006}, \textsc{EasyCrypt}~\citep{barthe2011}, \textsc{Squirrel}~\citep{baelde2021} and \textsc{CryptoVampire}~\citep{jeanteur2024}) all require a significant amount of manual intervention or are very narrow in scope.
-The symbolic (Dolev-Yao) model~\citep{dolev1983security} gives the attacker unbounded computational power, but confines it to a fixed term algebra. It abstracts away from the actual crypto and is all about the protocol logic in which so much of the attacker's activity is going to be.
-They have some very successful automated verifiers (ProVerif~\citep{blanchet2001,blanchet2016proverif} and Tamarin~\citep{meier2013tamarin,basin2022tamarin}).
-Mechanised proofs cover widely used protocols such as TLS~1.3~\citep{cremers2017tls}.
+The symbolic (Dolev-Yao) model~\citep{dolev1983security} gives the attacker unbounded computational power, but confines it to a fixed term algebra. It abstracts away from the cryptographic primitives and focuses on the protocol logic, where much of the attacker's activity takes place.
+This model has very successful automated verifiers (ProVerif~\citep{blanchet2001,blanchet2016proverif} and Tamarin~\citep{meier2013tamarin,basin2022tamarin}).
+Mechanized proofs cover widely used protocols such as TLS~1.3~\citep{cremers2017tls}.
 
-Every result in this thesis is in the symbolic model, and we have deliberately chosen to work in that model. The problems we are looking at are all logical problems: a key that can be used for the wrong operation, a missing trust assumption, a payment step that is not tied to the channel state. The symbolic model is the model that captures those sorts of problems perfectly.
+Every result in this thesis is in the symbolic model, and we have deliberately chosen to work in that model. The problems we are looking at are all logical problems: a key that can be used for the wrong operation, a missing trust assumption, a payment step that is not tied to the channel state. The symbolic model is well suited to capturing such problems.
 
 \paragraph{The Tamarin prover.}
-In this thesis we use the Tamarin prover~\citep{meier2013tamarin,basin2022tamarin} (a tool for the symbolic analysis of security protocols). Tamarin considers an unbounded number of sessions and parties. The protocols are written as multiset rewriting rules, so the state of the system at any point in time (e.g., the attributes of a key, the state of a payment channel, etc.) can be modeled directly. Tamarin either proves a property for all executions or finds an attack, but it can also fail to terminate, and in practice that is the most common case. A significant portion of this thesis is therefore about getting Tamarin to terminate. We do this via source lemmas, helper invariants, induction, and the choice of proof-search heuristics.
+In this thesis we use the Tamarin prover~\citep{meier2013tamarin,basin2022tamarin} (a tool for the symbolic analysis of security protocols). Tamarin considers an unbounded number of sessions and parties. The protocols are written as multiset rewriting rules, so the state of the system at any point in time (e.g., the attributes of a key, the state of a payment channel, etc.) can be modeled directly. Tamarin either proves a property for all executions or finds an attack, but it can also fail to terminate, and in practice this happens often. A significant portion of this thesis is therefore about getting Tamarin to terminate. We do this via source lemmas, helper invariants, induction, and the choice of proof-search heuristics.
 These are the techniques described in Chapter~\ref{ch:background}.
 
 \paragraph{What a proof means.}
-A proof in Tamarin is a proof for the model, not for the system as it is actually deployed. Any model is going to be an abstraction of the system it describes and will therefore contain some assumptions. Some of those assumptions will be implicit in the rules (e.g., a missing rule means that some action is impossible to perform). Others will be explicit and will be stated as restrictions which effectively remove some executions. In this thesis we aim to keep the assumptions as explicit as possible, to name them and to verify that they are in fact necessary. We also use sanity lemmas to ensure that the models are actually executable, as a model in which nothing can happen will satisfy every security property.
+A proof in Tamarin is a proof for the model, not for the system as it is actually deployed. Any model is an abstraction of the system it describes and will therefore contain some assumptions. Some of those assumptions will be implicit in the rules (e.g., a missing rule means that some action is impossible to perform). Others will be explicit and will be stated as restrictions which effectively remove some executions. In this thesis we aim to keep the assumptions as explicit as possible, to name them and to check that the main ones are necessary. We also use sanity lemmas to ensure that the models are actually executable, as a model in which nothing can happen will satisfy every security property.
+
+\paragraph{The research gap.}
+Each of the three settings leaves a gap that existing approaches do not close.
+For key management, earlier automated analyses check individual API configurations~\citep{delaune2010formal}, and the static analyses of key management policies~\citep{focardi2021strands,busi2025strandsrocq} are sound but over-approximate, and they do not produce attacks.
+Verifying whole policy spaces with a protocol verifier is difficult because each policy needs its own model and, as we show, its own proof guidance.
+For provisioning, formal analyses such as those of Noise~\citep{girol2020noise} and EDHOC~\citep{jacomme2023edhoc} study the key exchange itself, whereas the critical assumptions of a provisioning workflow concern the manufacturing stage, in which an untrusted party handles the device before it holds any secret.
+For payment channel networks, existing analyses are either computational and done by hand~\citep{kiayias2020} or explore bounded instances~\citep{grundmann2026}.
+Channels are updated without bound and payments span routes of any length, and these are exactly the features on which automated provers tend not to terminate.
+
+\paragraph{A common thread.}
+The three settings differ, but this thesis is not a collection of three separate case studies.
+Its common contribution is to investigate how symbolic verification techniques, and in particular the proof guidance that Tamarin needs in order to terminate, can be developed and adapted across different classes of security problems: policies whose state is fixed once a key is created, a short protocol with explicit trust assumptions, and protocols whose state evolves without bound.
+RQ4 makes this question explicit.
 
 \section{Research Questions}\label{sec:intro:rq}
 
@@ -90,7 +103,7 @@ This thesis addresses the following research questions.
 \begin{description}
   \item[RQ1.] Can key management policies be verified automatically in Tamarin, what is needed to make the analysis terminate, and can the analysis be made general enough to characterize whole policy spaces? (Chapter~\ref{ch:keymgmt})
   \item[RQ2.] Can a provisioning protocol for low-cost IoT devices without a secure element achieve strong security guarantees, and under which trust assumptions? (Chapter~\ref{ch:csr})
-  \item[RQ3.] Can the same techniques be applied to protocols with a state that changes over time, such as the payment channels and multi-hop payments of the Lightning Network? (Chapter~\ref{ch:payment})
+  \item[RQ3.] Can symbolic verification establish security properties of stateful, multi-party protocols with repeated state updates and routes of unbounded length, such as the payment channels and multi-hop payments of the Lightning Network? (Chapter~\ref{ch:payment})
   \item[RQ4.] Which techniques make Tamarin terminate on models of this kind, and how far do they carry over from one domain to another? (all chapters, discussed in Chapter~\ref{ch:conclusion})
 \end{description}
 
@@ -99,7 +112,7 @@ This thesis addresses the following research questions.
 The main contributions of this thesis are as follows.
 \begin{itemize}
   \item \textbf{Key management policies in Tamarin (Chapter~\ref{ch:keymgmt}).}
-  We carry out the first fully automated analysis of a number of the key management policy examples from \citet{focardi2021strands}, plus a few further variants.
+  We carry out, to our knowledge, the first fully automated analysis of a number of the key management policy examples from \citet{focardi2021strands}, plus a few further variants.
   We show that this requires the careful development of source lemmas, and we use the counterexamples found by Tamarin to understand the attacks.
   We then make the analysis policy-parametric with a tool, \texttt{PolicyCompiler}. Given a finite policy, it generates the Tamarin analysis together with policy-specific helper invariants that guide the proof search.
   We characterize all one-key policies in terms of minimal flawed and maximal secure policies, analyze all 4096 two-key policies, and show a duality between key secrecy and key integrity.
@@ -110,11 +123,11 @@ The main contributions of this thesis are as follows.
   One Tamarin theory models the channel layer of the Lightning Network (unboundedly many updates, revocation, punishment) and multi-hop HTLC routing over routes of any length, against a Dolev-Yao adversary that can compromise long-term keys.
   We prove that only cheating or compromised parties are punished, that the receiver's invoice authenticates settlements unless the receiver's key is compromised, and that preimages stay secret.
   Under three liveness restrictions, we prove intermediary safety and, in runs without key compromise, payment atomicity. We also show that timely claiming is necessary.
-  We show that a hop of a settled payment whose hash is offered once is only bypassed if some long-term key has been compromised. On a fixed route with three intermediaries, per-hop locks as in PTLCs prevent the honest middle one from being bypassed if the sender is honest.
+  We show that a hop of a settled payment whose hash is offered once is only bypassed if some long-term key has been compromised; this result does not need the liveness restrictions, while for hashes offered more than once we prove it for positions 1 to 6 of a route, under the liveness restrictions. On a fixed route with three intermediaries, per-hop locks as in PTLCs prevent the honest middle one from being bypassed if the sender is honest.
   \item \textbf{Proof engineering for Tamarin (all chapters).}
   Across the three domains, we identify why Tamarin fails to terminate and what makes it terminate: source lemmas for terms recovered by decryption, helper invariants that are generated from a static analysis of the policy, induction for repeated state updates and routes of any length, and the choice of proof-search heuristics.
   Every helper lemma is itself proved by Tamarin, so none of them is an assumption.
-  We also make the other assumptions explicit as named restrictions, and we check that the key ones are indeed necessary.
+  We also make the other assumptions explicit as named restrictions, and we check that the main ones are necessary.
 \end{itemize}
 
 \section{Publications}\label{sec:intro:publications}

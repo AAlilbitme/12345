@@ -17,7 +17,7 @@
 In Chapter~\ref{ch:background} we introduced the Tamarin prover, the classic attacks on key management APIs and the model of key management policies from \citet{focardi2021strands}.
 In this chapter we bring them all together.
 We ask whether a key management policy can be verified automatically in Tamarin, and what it takes to make the analysis terminate.
-If the policy is wrong, a key can leak in the clear, or the attacker can import a key of their choice, even when the cryptography itself is sound.
+If the policy is wrong, a key can leak in the clear, or the attacker can import a key of its choice, even when the cryptography itself is sound.
 
 Cryptographic security ultimately comes down to key security and so secure key management is a vital part of any cryptographic system~\citep{schneier1996applied}.
 A key management operation of fundamental importance is key wrapping. A key is encrypted under another key so that it can be exported or provisioned without the key being exposed in cleartext.
@@ -31,7 +31,7 @@ The chapter tells the story of this work in two steps.
 In the first step (Section~\ref{sec:kmp:manual}), we explore the automated verification of the model proposed in \citet{focardi2021strands} using the Tamarin prover.
 Our results show that in some cases key management policies can be successfully verified in Tamarin, though this requires the very careful construction of source lemmas.
 These lemmas deal with the provenance of the cryptographic terms, which is a key factor in ensuring that the analysis terminates correctly.
-We propose a general method for writing a Tamarin specification from a given policy and its associated source lemma. We carry out the first fully automated analysis of some of the examples from \citet{focardi2021strands} as well as a number of additional variants.
+We propose a general method for writing a Tamarin specification from a given policy and its associated source lemma. We carry out, to our knowledge, the first fully automated analysis of some of the examples from \citet{focardi2021strands} as well as a number of additional variants.
 
 Each policy in this first step is modeled by hand, and each one needs its own source lemma.
 This does not scale, and it does not tell us anything about policies that we did not write down.
@@ -44,8 +44,8 @@ This enables systematic analysis of policy spaces rather than verification of in
 
 Summarizing, the contributions of this chapter are:
 \begin{itemize}
-  \item A method for translating a given key management policy into a Tamarin model (along with a hand-written source lemma) and the first fully automated analysis of several of the policies from \citet{focardi2021strands} (Section~\ref{sec:kmp:manual}).
-  \item \texttt{PolicyCompiler}, which automatically instantiates a generic Tamarin model from a finite key-management policy and generates the associated security properties and policy-dependent proof artifacts (Section~\ref{sec:kmp:method}).
+  \item A method for translating a given key management policy into a Tamarin model (along with a hand-written source lemma) and, to our knowledge, the first fully automated analysis of several of the policies from \citet{focardi2021strands} (Section~\ref{sec:kmp:manual}).
+  \item \texttt{PolicyCompiler}, which automatically instantiates a generic Tamarin model from a finite key management policy and generates the associated security properties and policy-dependent proof artifacts (Section~\ref{sec:kmp:method}).
   \item The identification of the sources of non-termination in the generated analyses, and reusable and policy-specific invariants that guide Tamarin's proof search while remaining independently verified proof obligations (Section~\ref{sec:kmp:analysis}).
   \item Complete characterizations of key secrecy and integrity for the one-key policy space in terms of minimal flawed and maximal secure policies, an exhaustive analysis of all 4096 two-key policies, and characteristic secrecy/integrity attacks and their duality (Section~\ref{sec:kmp:results}).
 \end{itemize}
@@ -75,7 +75,7 @@ This enables us to state how the secrecy of one key type is a function of the se
 
 Prior studies consistently show that developers often misuse cryptographic APIs~\citep{kruger2019crysl,wickert2022fix}.
 Our work on secure key management complements this line of research by enforcing formally verified policies that are immune to such misuses.
-Embedding secure key-management policies at the API level enables automated detection and prevention of key-operation misuse.
+Embedding secure key management policies at the API level enables automated detection and prevention of key-operation misuse.
 
 \paragraph{Attacks and fixes for PKCS\#11.}
 
@@ -98,15 +98,15 @@ A further limit of these works is that they assume that the attributes of keys a
 Although proposed to OASIS~\citep{steel2014proposal}, related authenticated-wrapping mechanisms were only partially reflected in later PKCS\#11 revisions.
 A common challenge for proposed fixes is deployment within existing PKCS\#11 interfaces and interoperability constraints.
 Motivated by this restriction, a configuration for cloud HSMs that requires no API changes was proposed in recent work~\citep{focardi2021cloud}, though it assumes trust in special users, called \emph{key managers}, regarding key attribute handling.
-The challenge of incorporating a general and flexible key-management policy into PKCS\#11 remains unresolved.
-In this work, we contribute to this problem by investigating automated methods for verifying the security of key-management policies, with the goal of eventually providing a concrete proposal suitable for integration into existing standard APIs.
-Our work complements previous approaches and focuses on systematically characterizing the inherent properties of key-management policies.
+The challenge of incorporating a general and flexible key management policy into PKCS\#11 remains unresolved.
+In this work, we contribute to this problem by investigating automated methods for verifying the security of key management policies, with the goal of eventually providing a concrete proposal suitable for integration into existing standard APIs.
+Our work complements previous approaches and focuses on systematically characterizing the inherent properties of key management policies.
 
 \paragraph{Key management policies.}
 
-Recent work has studied key-management policies using Strand Spaces~\citep{thayer1998strand}.
+Recent work has studied key management policies using Strand Spaces~\citep{thayer1998strand}.
 A sound static analysis for detecting whether a key of a given initial type may be disclosed was introduced in \citet{focardi2021strands} and later mechanized and refined in Rocq~\citep{busi2025strandsrocq,busi2025strandsrocqrepo}, making it precise enough to verify the security of secure templates.
-None of these works propose a fully automated analysis of key management policies.
+None of these works verifies key management policies with an automated protocol verifier.
 We use these closure analyses both as a point of comparison for our Tamarin results (Section~\ref{sec:kmp:comparison}) and to derive the reachability information used by \texttt{PolicyCompiler} to generate policy-specific helper invariants (Section~\ref{sec:kmp:parametric}).
 
 \section{Hand-Written Models for Selected Policies}\label{sec:kmp:manual}
@@ -359,11 +359,11 @@ The policy-parametric analysis also checks key integrity in addition to secrecy.
 Conversely, its generated secrecy properties do not yet capture the conditional dependencies examined in Section~\ref{sec:kmp:manual}, such as the compromise of keys of one type following the leakage of a key of another type.
 Automating those conditional properties remains future work.
 
-In this section, we present our methodology for verifying the security of key-management APIs with the Tamarin prover and for systematically analyzing classes of key-management policies.
+In this section, we present our methodology for verifying the security of key management APIs with the Tamarin prover and for systematically analyzing classes of key management policies.
 
 \subsection{A Core Key Management API}
 
-Our model captures five core cryptographic operations that reflect a typical key-management scenario:
+Our model captures five core cryptographic operations that reflect a typical key management scenario:
 (i) \texttt{create}, the process of generating a fresh key;
 (ii) \texttt{wrap}, the encryption of one cryptographic key for secure storage or transmission;
 (iii) \texttt{unwrap}, the reverse of wrapping, i.e., decrypting a wrapped key (typically within a trusted component like a TEE, HSM, or smartcard) to recover the plaintext key for subsequent use without exposing it outside the protected environment;
@@ -379,7 +379,7 @@ Thus, $e/d$ denotes the underlying cryptographic direction, whereas \op{W}/\op{U
 
 \subsection{Policy-Based Key Management in Tamarin}\label{sec:kmp:encoding}
 
-A key-management policy, as defined in Section~\ref{sec:bg:policies}, is a set of triples $(K_1, l, J)$, where $l \in \{e,d\}$ and $J$ is either a key type or the data type $D$.
+A key management policy, as defined in Section~\ref{sec:bg:policies}, is a set of triples $(K_1, l, J)$, where $l \in \{e,d\}$ and $J$ is either a key type or the data type $D$.
 We write $K_1 \xrightarrow{l}_P J$ to state that $(K_1,l,J) \in P$, i.e., that a key of type $K_1$ may perform operation $l$ on an object of type $J$.
 We encode each such triple in Tamarin as an instance of the persistent fact \texttt{Policy} with three public-constant parameters representing $K_1$, $l$, and $J$.
 The policy name itself is not encoded in the fact, since each generated Tamarin theory represents a single policy.
@@ -469,7 +469,7 @@ This does not imply that every imported key has trusted provenance.
 If a policy permits attacker-chosen data to be encrypted and the resulting ciphertext to be unwrapped as a key, the attacker can effectively import chosen key material into the target type.
 Our key-integrity lemmas detect this policy-dependent behavior.
 
-To automate policy instantiation, we developed \texttt{PolicyCompiler}, a tool that takes a finite key-management policy as input and generates the policy-specific Tamarin artifacts required for its analysis.
+To automate policy instantiation, we developed \texttt{PolicyCompiler}, a tool that takes a finite key management policy as input and generates the policy-specific Tamarin artifacts required for its analysis.
 Thus, the same core theory is reused across policy instances, while policy-dependent rules and lemmas are generated automatically by \texttt{PolicyCompiler}.
 We describe the generation of security properties and policy-specific helper invariants in Section~\ref{sec:kmp:parametric}.
 
@@ -546,8 +546,36 @@ Interestingly, this dependence is itself dual: the problematic secrecy cases inc
 \subsection{Policy-Parametric Analysis}\label{sec:kmp:parametric}
 
 Given a finite policy $P$, \texttt{PolicyCompiler} generates the policy-specific artifacts required by the generic theory.
-For every key type, it generates a key-creation rule and the corresponding secrecy and integrity properties; it additionally generates sanity lemmas and a policy-specific \texttt{General\_IS} invariant.
-The core cryptographic rules and the generic source lemma remain unchanged.
+Figure~\ref{fig:kmp:workflow} summarizes the workflow.
+The input is a finite policy, given as a set of permissions.
+The output is a Tamarin theory that combines two parts.
+The core part (the API rules and the generic source lemma \texttt{SourcesDU}) is the same for every policy and was written once by hand.
+The generated part contains, for every key type, a key-creation rule and the secrecy and integrity lemmas, together with sanity lemmas and a policy-specific helper invariant \texttt{General\_IS}.
+Generation and proof search are fully automated.
+The generated invariant is not an assumption: Tamarin proves \texttt{SourcesDU} and \texttt{General\_IS} before the security lemmas that reuse them, and a verdict is accepted only if all of them are proved.
+
+\begin{figure}[htbp]
+  \centering
+  \resizebox{\textwidth}{!}{%
+  \begin{tikzpicture}[
+      box/.style={draw,rounded corners=2pt,align=center,font=\small,inner sep=4pt,minimum height=1.2cm},
+      arr/.style={-{Stealth[length=2mm]},semithick},
+      node distance=5mm]
+    \node[box] (pol) {Finite\\ policy $P$};
+    \node[box,right=of pol] (pc) {\texttt{PolicyCompiler}\\ (closure analysis)};
+    \node[box,right=of pc] (gen) {Generated: key rules,\\ secrecy, integrity and\\ sanity lemmas, \texttt{General\_IS}};
+    \node[box,above=of gen] (core) {Core theory: API rules,\\ \texttt{SourcesDU} (written once)};
+    \node[box,right=of gen] (tam) {Tamarin\\ proves helpers,\\ then lemmas};
+    \node[box,right=of tam] (res) {Proof or\\ attack trace};
+    \draw[arr] (pol) -- (pc);
+    \draw[arr] (pc) -- (gen);
+    \draw[arr] (gen) -- (tam);
+    \draw[arr] (core) -| (tam);
+    \draw[arr] (tam) -- (res);
+  \end{tikzpicture}}
+  \caption{The \texttt{PolicyCompiler} workflow.}
+  \label{fig:kmp:workflow}
+\end{figure}
 
 The policy-specific invariant is obtained using the closure analyses of \citet{focardi2021strands,busi2025strandsrocq}, which over-approximate the key types reachable from a given initial type.
 This information allows \texttt{PolicyCompiler} to constrain relevant \texttt{unwrap} events and, where applicable, key disclosure, providing Tamarin with the invariants needed for automated proof search.
@@ -577,7 +605,7 @@ lemma General_IS [reuse]:
 \end{lstlisting}
 
 This is the policy which required a hand-written source lemma in Section~\ref{sec:kmp:manuallemmas}.
-Here the generic source lemma and the generated invariant are quite sufficient.
+Here the generic source lemma and the generated invariant are sufficient.
 
 \section{Results and Findings}\label{sec:kmp:results}
 
@@ -718,8 +746,8 @@ CreateKey(~n,'K1'); Encrypt(k,~n,'K1'); Unwrap(k,~n,'K1','K1')
 For \op{WUE}, Tamarin initially produces a non-minimal counterexample.
 Restricting the secrecy lemma to traces containing a single \texttt{wrap} operation yields the shorter attack below, corresponding to the attack of \citet{delaune2010formal}:
 \begin{lstlisting}[style=tamarin]
-CreateKey(~n,'K1'); CreateKey(~n.1,'K1'); Encrypt(j.1,~n.1,'K1');
-Unwrap(j.1,~n.1,'K1','K1'); Wrap(~n,j.1,'K1','K1')
+CreateKey(~n,'K1'); CreateKey(~n1,'K1'); Encrypt(k,~n1,'K1');
+Unwrap(k,~n1,'K1','K1'); Wrap(~n,k,'K1','K1')
 \end{lstlisting}
 
 \paragraph{Integrity through a secrecy violation.}
@@ -727,7 +755,9 @@ For \op{WUD}, Tamarin finds the dual attack: a wrap-then-decrypt sequence first 
 \begin{lstlisting}[style=tamarin]
 CreateKey(~n,'K1'); CreateKey(~n1,'K1');
 Wrap(~n,~n1,'K1','K1'); Decrypt(~n,~n1,'K1')
-The attacker learns ~n, then forges senc(k,~n)
+\end{lstlisting}
+The attacker now knows \texttt{\textasciitilde n}, builds \texttt{senc(k,\textasciitilde n)} and imports it:
+\begin{lstlisting}[style=tamarin]
 Unwrap(k,~n,'K1','K1')
 \end{lstlisting}
 To our knowledge, this integrity attack has not previously been reported.
@@ -757,7 +787,7 @@ We therefore conjecture that this dual criterion provides a sound and complete c
     \toprule
     & Secrecy & Integrity & \multicolumn{2}{c}{Closures (Secrecy)} & \multicolumn{2}{c}{Closures (Integrity)}\\
     \cmidrule(lr){2-2}\cmidrule(lr){3-3}\cmidrule(lr){4-5}\cmidrule(lr){6-7}
-    Policy & \texttt{K1} & \texttt{K1} & Original & Improved & Original & Improved\\
+    Policy & \texttt{K1} & \texttt{K1} & Original & Refined & Original & Refined\\
     \midrule
     \op{-}    & \cm & \cm & \cm & \cm & \cm & \cm\\
     \op{W}    & \cm & \cm & \cm & \cm & \cm & \cm\\
@@ -836,16 +866,8 @@ Thus, the same workflow supports both exhaustive exploration of small policy spa
 
 \section{Discussion}\label{sec:kmp:discussion}
 
-In this chapter we verified key management policies in Tamarin in two steps.
-
-First, we modeled and analyzed several policies from \citet{focardi2021strands} by hand.
-Intuitively, each policy edge corresponding to a particular cryptographic operation is compiled into a distinct Tamarin rule, and a suitable source lemma is required to ensure termination.
-
-Second, we presented a policy-parametric workflow for the automated verification of key-management APIs in Tamarin.
-Given a finite policy, \texttt{PolicyCompiler} generates the corresponding Tamarin artifacts, security properties, sanity checks, and policy-specific invariants needed for automated proof search.
-
-Using this workflow, we exhaustively analyzed all one-key policies and all 4096 two-key policies, and directly verified selected larger policies without enumerating their surrounding policy spaces.
-The analysis yields concise characterizations in terms of \emph{minimal flawed} and \emph{maximal secure} policies and exposes a close interaction between key secrecy and integrity: violations of either property can enable attacks on the other.
+In this chapter we verified key management policies in Tamarin, first with hand-written models (Section~\ref{sec:kmp:manual}) and then with the policy-parametric workflow of \texttt{PolicyCompiler} (Section~\ref{sec:kmp:method}); the results are reported in Section~\ref{sec:kmp:results}.
+The main finding is the close interaction between key secrecy and integrity: violations of either property can enable attacks on the other, and with two key types, analyzing each type in isolation misses the attacks that use cross-type permissions.
 
 A central challenge is proof automation.
 In the hand-written models, the source lemma had to be found for each policy.
@@ -856,10 +878,18 @@ Finally, our comparison with closure-based analyses shows experimental agreement
 Future work includes establishing the general completeness of the refined secrecy characterization and proving the conjectured integrity criterion.
 Tamarin's support for mutable state also makes extending our approach to dynamic permissions a natural next step.
 
-We also plan to extend our analysis to problematic policies, such as the \emph{secure templates} in \citet{bortolozzo2010attacking,focardi2021strands}, where root keys can wrap themselves.
-These cases currently fail to terminate.
+\subsection{Limitations}\label{sec:kmp:limitations}
 
-Right through this chapter the key management policies we are talking about assume that the keys are already in the device.
+The approach does not yet support policies in which root keys can wrap themselves, such as the \emph{secure templates} of \citet{bortolozzo2010attacking,focardi2021strands}: for these policies the proof search currently fails to terminate.
+We believe the difficulty is that a self-wrapping key type is reachable from itself, so the generated invariant cannot bound the origin of keys imported with that type, and the backward search can follow an unbounded chain of wraps and unwraps of the same type, the kind of loop described in Section~\ref{sec:tamarin:search}.
+Handling these policies will probably require induction or a different invariant.
+
+The approach is therefore not complete: a policy on which Tamarin does not terminate receives no verdict.
+For one and two key types every policy received a verdict, but exhaustive exploration is practical only for small policy spaces, since their size grows exponentially with the number of key types; for more key types we verified only selected policies.
+Our results also concern a single device with static permissions, consider origin integrity rather than the preservation of key types, and, since the model admits key cycles, give no computational guarantees.
+
+
+Throughout this chapter, the key management policies we consider assume that the keys are already in the device.
 They do not say how a key reaches the device in the first place.
 In low-cost IoT devices this step is hard.
 There is no secure element, and the device passes through an untrusted factory.

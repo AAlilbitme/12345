@@ -1,4 +1,4 @@
-\section{Lemma Catalogue}\label{ln:app:catalogue}
+\section{Lemma Catalog}\label{ln:app:catalogue}
 {\footnotesize
 \setlength{\tabcolsep}{4pt}
 \renewcommand{\arraystretch}{1.05}
@@ -76,15 +76,15 @@
 
 This section renders every lemma of Table~\ref{ln:tab:groups} in natural language and gives its
 exact \tamarin{} statement, so that the table can be checked against the theories. Two
-kinds of statements are given elsewhere: that of \code{Skipped_Requires_Compromise} is in
-Appendix~\ref{ln:lst:skipped}, and the seven helper lemmas of the general theorem are listed by name. The last subsection covers the auxiliary-model lemmas.
+statements are not repeated here: that of \code{Skipped_Requires_Compromise}, which is in
+Appendix~\ref{ln:lst:skipped}, and those of the seven helper lemmas of the general theorem, which are listed by name only. The last subsection covers the auxiliary-model lemmas.
 
 Unless stated otherwise, every lemma below is verified in \code{lightning.spthy}, the main model
 (channel layer, multi-hop routing in which one generic rule \code{Forward_HTLC} serves every hop
 of a route of any length, and the wormhole rule \code{AttackerSkip}). Lemmas of the auxiliary
 models are verified in \code{lightning_aux.spthy}, one model per preprocessor flag
 (\code{-D=PTLC}, \code{-D=HTLC}, \code{-D=CLOCK}, \code{-D=CLTV}, \code{-D=TIMEOUT}). Every
-listing is copied verbatim from these files, with the proof script omitted. The subsections
+listing is taken from these files, with the proof script omitted; only the layout is adjusted for printing. The subsections
 follow the groups of Table~\ref{ln:tab:groups}: groups 1 to 9 first, then group 0 (channel layer
 and keys). We use the same naming convention as the table: A for an all-traces safety property,
 E for an exists-trace witness (reachability or non-vacuity).
@@ -149,9 +149,9 @@ Section~\ref{ln:sec:core}; $y = h(x)$ is a payment hash and \texttt{ptr} a chann
   \item \texttt{SettledHop(ptrIn, ptrOut, y)} and \texttt{RefundHop(ptrIn, ptrOut, y)}:
     annotations; the hop from \texttt{ptrIn} to \texttt{ptrOut} settled, or had its outgoing HTLC
     refunded.
-  \item \texttt{UsedFulfilled(ptr, x)}: annotation; a settlement consumed the fulfilment of the
+  \item \texttt{UsedFulfilled(ptr, x)}: annotation; a settlement consumed the fulfillment of the
     HTLC on \texttt{ptr}.
-  \item \texttt{FulfilledProduced(ptr, x)}: a fulfilment for \texttt{ptr} was produced by an
+  \item \texttt{FulfilledProduced(ptr, x)}: a fulfillment for \texttt{ptr} was produced by an
     intermediary settlement or by a skip.
   \item \texttt{Skipped(ptr, x)}: annotation of \code{AttackerSkip}; compromised parties relayed
     $x$ onto \texttt{ptr} (wormhole).
@@ -209,7 +209,7 @@ As long as the receiver holds a secret preimage and has not released it, the adv
 know it: the first moment the adversary can learn the preimage is strictly after the receiver
 has released it. Formally, if the receiver generated a secret preimage and the adversary later
 learns it, then the receiver must have released that preimage at a strictly earlier point in
-the trace. In this model the preimage is never sent to the network: fulfilments travel between
+the trace. In this model the preimage is never sent to the network: fulfillments travel between
 hops as state facts, and \code{AttackerSkip} relays them without the adversary learning $x$.
 Hence \code{Preimage_Never_Known} holds, and this lemma holds trivially.
 \begin{spthy}
@@ -222,8 +222,7 @@ lemma Preimage_Secret_Until_Released:
 \end{spthy}
 
 \paragraph{\texttt{Preimage\_Never\_Known} (A)}
-The adversary never learns a receiver's preimage ($x$ is never output in this model);
-\code{Preimage_Secret_Until_Released} therefore holds trivially.
+The adversary never learns a receiver's preimage ($x$ is never output in this model).
 \begin{spthy}
 lemma Preimage_Never_Known:
     "All R x #i. SecretPreimage(R, x) @ #i ==> not (Ex #j. K(x) @ #j)"
@@ -316,7 +315,7 @@ lemma Redeem_Requires_Receiver_Release [use_induction]:
 \end{spthy}
 
 \paragraph{\texttt{Fulfilled\_Requires\_Release} (A)}
-Every fulfilment produced by an intermediary settlement or a skip is preceded by a receiver's
+Every fulfillment produced by an intermediary settlement or a skip is preceded by a receiver's
 release of $x$.
 \begin{spthy}
 lemma Fulfilled_Requires_Release [reuse, use_induction, heuristic=S]:
@@ -326,7 +325,7 @@ lemma Fulfilled_Requires_Release [reuse, use_induction, heuristic=S]:
 \end{spthy}
 
 \paragraph{\texttt{Fulfilled\_Source} (A)}
-A fulfilment consumed by a settlement stems from an earlier redemption of that HTLC or from an
+A fulfillment consumed by a settlement stems from an earlier redemption of that HTLC or from an
 earlier skip.
 \begin{spthy}
 lemma Fulfilled_Source [reuse]:
@@ -377,7 +376,7 @@ lemma OneOutcomePerHTLC [reuse]:
 
 \paragraph{\texttt{Multihop\_Routing\_Reachable} (E)}
 Non-vacuity witness. The routing phase of a payment over two forwarders is reachable: the sender
-offers, both forwarders forward and the receiver fulfils, with no other offer or forward, at most
+offers, both forwarders forward and the receiver fulfills, with no other offer or forward, at most
 one HTLC per channel, and no intermediary claim or sender settlement.
 \begin{spthy}
 lemma Multihop_Routing_Reachable:
@@ -399,7 +398,7 @@ lemma Multihop_Routing_Reachable:
 
 \paragraph{\texttt{Sanity\_Honest\_Payment\_Completes} (E)}
 Non-vacuity witness. An honest payment over one forwarder completes end to end: the offer, the
-forward, the fulfilment, the forwarder's claim and the sender's settlement occur, with no key
+forward, the fulfillment, the forwarder's claim and the sender's settlement occur, with no key
 compromise, at most one HTLC per channel, exactly this claim and this settlement, and no refund.
 \begin{spthy}
 lemma Sanity_Honest_Payment_Completes:
@@ -419,7 +418,7 @@ lemma Sanity_Honest_Payment_Completes:
 
 \paragraph{\texttt{Sanity\_Atomic\_Payment\_Completes} (E)}
 Non-vacuity witness. An honest payment over two forwarders completes end to end: the offer, both
-forwards, the fulfilment, both intermediary claims and the sender's settlement occur, with no
+forwards, the fulfillment, both intermediary claims and the sender's settlement occur, with no
 key compromise, at most one HTLC per channel, exactly these claims and this settlement, and no
 refund. It shows that the premise of \code{Payment_Atomicity_Under_Liveness} is satisfiable.
 \begin{spthy}
@@ -837,7 +836,7 @@ lemma No_Fulfill_On_Forwarded_Incoming [reuse, heuristic={route_first}]:
 
 \paragraph{\texttt{Redeemed\_Source} (A)}
 An HTLC is redeemed only by the settlement of the hop for which it is the incoming HTLC, or by
-the receiver's fulfilment, in the same step.
+the receiver's fulfillment, in the same step.
 \begin{spthy}
 lemma Redeemed_Source [reuse]:
     "All p y #i. Redeemed(p, y) @ #i
@@ -846,14 +845,14 @@ lemma Redeemed_Source [reuse]:
 \end{spthy}
 
 \paragraph{\texttt{SenderSettled\_Uses\_Fulfilled} (A)}
-A sender settlement consumes the fulfilment of the sender's own channel.
+A sender settlement consumes the fulfillment of the sender's own channel.
 \begin{spthy}
 lemma SenderSettled_Uses_Fulfilled [reuse]:
     "All S F1 R p x #i. SenderSettled(S, F1, R, p, x) @ #i ==> UsedFulfilled(p, x) @ #i"
 \end{spthy}
 
 \paragraph{\texttt{SettledHop\_Uses\_Outgoing} (A)}
-A hop settlement consumes the fulfilment of the hop's outgoing channel, with a preimage of the
+A hop settlement consumes the fulfillment of the hop's outgoing channel, with a preimage of the
 hop's hash.
 \begin{spthy}
 lemma SettledHop_Uses_Outgoing [reuse]:

@@ -2,10 +2,10 @@
 
 \paragraph{Payment Channel Networks}
 Bitcoin~\citep{nakamoto2008} is the leading cryptocurrency by market
-capitalization. It is costly and has low bandwidth, handling only a few dozen transactions per
+capitalization. It is costly and has low bandwidth, handling only a handful of transactions per
 second, and it also has high latency. Payment channels allow two users to pool funds and then
 make as many payments as they want quickly and cheaply by updating their balances,
-and rely on the blockchain only if there is a dispute. Revocation makes sure that the dishonest party loses money. Since opening a channel for every pair of users is often too expensive, payment channel networks send funds through existing channels between users.
+and rely on the blockchain only if there is a dispute. Revocation ensures that no honest party loses money. Since opening a channel for every pair of users is often too expensive, payment channel networks send funds through existing channels between users.
 The most popular example is the Lightning Network~\citep{poon2016}, which has about
 \$170M locked~\citep{oneml2026}. Because of the complexity of its design and
 specification~\citep{bolts}, it has been vulnerable to many attacks~\citep{tikhomirov2020,malavolta2019,aumayr2021}. Ongoing
@@ -28,7 +28,7 @@ or have a narrower focus. The symbolic (Dolev-Yao) model~\citep{dolev1983securit
 algebra. This approach moves away from cryptography to focus on the logic of a
 protocol, where many attacks are found. It has
 successful automated verifiers, \proverif~\citep{blanchet2001} and
-\tamarin~\citep{meier2013tamarin}. Mechanised proofs cover widely used protocols such
+\tamarin~\citep{meier2013tamarin}. Mechanized proofs cover widely used protocols such
 as \textsc{WireGuard}~\citep{lipp2019} and TLS~1.3~\citep{cremers2017tls}, the
 latter in \tamarin, which proves trace properties for unboundedly many sessions
 and clearly states its assumptions as trace restrictions.
@@ -61,7 +61,7 @@ satisfying the model's restrictions (Section~\ref{ln:sec:method}).
   refunded only if its key was compromised before that HTLC timed out, and,
   without key compromise, payment atomicity holds across any two consecutive
   forwarders. Given T3, this intermediary safety follows in a few proof steps,
-  so the main importance is in T3 itself. The restrictions
+  so the substance of the result lies in T3 itself. The restrictions
   remove every violating trace, including traces in which an uncompromised
   forwarder could not have acted in time. Our results do not address such
   traces. Ten exists-trace lemmas show that the protocol runs and that attacks
@@ -77,9 +77,11 @@ satisfying the model's restrictions (Section~\ref{ln:sec:method}).
   while an honest intermediary is refunded on its outgoing HTLC, earning no
   fee (Section~\ref{ln:sec:wormhole}). Conversely, if the sender settles, a forwarder
   on its route is refunded on its outgoing HTLC only if some long-term key is
-  compromised: at each of positions 1 to 6 of a route of any length under
-  the liveness restrictions and, if the payment hash is offered once, at every
-  hop without them, and also with them. Neither result specifies whose key is
+  compromised. We prove this in two forms with different assumptions: at each
+  of positions 1 to 6 of a route of any length, under the liveness restrictions
+  T1 to T3; and at every hop of a route of any length, without T1 to T3 but
+  only if the payment hash is offered once (the single-offer premise).
+  Neither result specifies whose key is
   compromised, or when (Section~\ref{ln:sec:bypass}).
 \item \emph{Countermeasure.} On a fixed route of three intermediaries, per-hop
   locks derived with secret tweaks (a symbolic stand-in for point time-locked
@@ -90,4 +92,4 @@ satisfying the model's restrictions (Section~\ref{ln:sec:method}).
 Section~\ref{ln:sec:overview} recalls the protocol,
 Sections~\ref{ln:sec:symbolic} to~\ref{ln:sec:bypass} give our model and results,
 Sections~\ref{ln:sec:related} and~\ref{ln:sec:limitations} related work and limitations, and
-Section~\ref{ln:sec:conclusion} concludes. Appendix~\ref{app:lightning} catalogues every lemma.
+Section~\ref{ln:sec:conclusion} concludes. Appendix~\ref{app:lightning} catalogs every lemma.

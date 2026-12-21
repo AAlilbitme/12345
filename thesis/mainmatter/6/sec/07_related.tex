@@ -22,7 +22,7 @@
 
 \item \emph{HTLCs are not part of the commitment transactions.} The channel and routing layers share the theory, the adversary and the channel topology (HTLCs are added only on opened channels, lemma \code{HTLC_On_Opened_Channel}), but settling or refunding an HTLC does not change the channel state. That each HTLC is resolved at most once is assumed as the restriction \code{OneResolutionPerHTLC}, not derived from the channel layer, and we do not claim a composition theorem. A channel carries at most one pending HTLC at a time (\code{Mutex(ptr)}).
 
-\item \emph{Routing abstraction, no privacy.} Offers travel as the private linear fact \code{Route}, so the network adversary cannot inject, replay or modify offers between peers. It chooses amounts and fees, controls the delivery of invoices and can compromise keys, but it never learns a preimage (\code{Preimage_Never_Known}): in the main model, the wormhole arises from the explicit rule \code{AttackerSkip}, which requires both ends of the skip to be compromised, rather than from adversary knowledge. There is no onion routing (each forwarder knows its neighbors and the payment hash), and we make no privacy claims.
+\item \emph{Routing abstraction, no privacy.} Offers travel as the private linear fact \code{Route}, so the network adversary cannot inject, replay or modify offers between peers. It chooses amounts and fees, controls the delivery of invoices and can compromise keys, but it never learns a preimage (\code{Preimage_Never_Known}): in the main model, the wormhole arises from the explicit rule \code{AttackerSkip}, which requires both ends of the skip to be compromised, rather than from adversary knowledge. This abstraction trades fidelity for automation: since the adversary cannot build or replay offers, the proof search does not have to consider adversary-made offers, which keeps it small, but attacks that tamper with offers in transit are outside the model. There is no onion routing (each forwarder knows its neighbors and the payment hash), and we make no privacy claims.
 \end{itemize}
 
 
@@ -34,4 +34,15 @@ In the wormhole trace checked by \tamarin{}, two compromised parties bypass an h
 Next, we plan to replace the liveness restrictions with the progress semantics of \citet{backes2017}. This would let us retain runs in which an honest party cannot act rather than prune them. We also plan to derive \code{OneResolutionPerHTLC} from the channel layer.
 
 \section{Reproducibility}\label{ln:sec:artifact}
+The analysis consists of the main model \code{lightning.spthy}, the auxiliary models in \code{lightning_aux.spthy}, and a Makefile that runs every check.
+All results in this chapter were obtained with \tamarin{}~1.10, and \texttt{make all} reproduces them by running four targets:
+\begin{itemize}
+\item \texttt{make verify} proves the 55 lemmas of the full model, with all nine restrictions in place, including T1, T2 and T3; \code{Wormhole_Fee_Theft_Reachable} is replayed from its saved proof (with \texttt{-{}-lemma=} instead of \texttt{-{}-prove=});
+\item \texttt{make general} proves the 24 lemmas of the any-length theorem without the liveness restrictions (flags \texttt{-D=GENERAL}, \texttt{-D=NO\_IMC}, \texttt{-D=NO\_OTF}, \texttt{-D=NO\_RBT} and \texttt{-D=NECESSITY});
+\item \texttt{make aux} proves the 21 lemmas of the auxiliary models, one run per flag (\texttt{-D=PTLC}, \texttt{-D=HTLC}, \texttt{-D=CLOCK}, \texttt{-D=CLTV}, \texttt{-D=TIMEOUT}); the TIMEOUT model also needs \texttt{-{}-heuristic=c} and \texttt{-{}-stop-on-trace=seqdfs};
+\item \texttt{make necessity} removes one liveness restriction at a time (Table~\ref{ln:tab:necessity}).
+\end{itemize}
+Table~\ref{ln:tab:results} lists the runs, and Appendix~\ref{ln:app:catalogue} explains how to check a single lemma.
+If memory is short, \texttt{make verify-one} checks the lemmas of \texttt{make verify} one per run, and \texttt{MEM} sets the heap limit of \tamarin{} (6\,GB by default).
+The models belong to ongoing, unpublished work; they will be released with the publication and are available from the author on request until then.
 

@@ -25,11 +25,11 @@ incoming one is refunded, and, without key compromise, payment atomicity holds
 across any two consecutive intermediaries. Timely claiming is necessary: without
 it, an intermediary can lose funds in a compromise-free run. In a
 \tamarin-checked wormhole trace, colluders bypass an honest intermediary, which
-is refunded but earns no fee. For routes of any length, a hop of a settled
+is refunded but earns no fee. For routes of any length, and without the liveness restrictions, a hop of a settled
 payment whose hash is offered once is bypassed only if some long-term key is
-compromised. On a fixed route with three intermediaries, per-hop locks as in
+compromised; for a hash offered more than once, we prove this only for positions 1 to 6, under the liveness restrictions. On a fixed route with three intermediaries, per-hop locks as in
 point time-locked contracts prevent bypassing the honest middle one when the
-sender is honest (plain HTLCs will admit that). All results are machine checked with \tamarin.
+sender is honest (plain HTLCs admit it). All results are machine checked with \tamarin.
 
 \input{mainmatter/6/sec/01_intro}
 \input{mainmatter/6/sec/02_overview}
